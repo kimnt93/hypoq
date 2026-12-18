@@ -2,7 +2,7 @@
 name: latex-report-generation
 description: Format, validate, and compile concise quantitative research reports into publication-ready PDFs using the Research Future LaTeX template and Tectonic.
 version: 1.0.0
-author: hypoq
+author: hypo-harness
 tags: [latex, tectonic, report, compilation, research-future, pdf]
 ---
 
@@ -19,7 +19,7 @@ This skill provides the automated workflow for creating and compiling quantitati
 ## Required Report Layout
 A compliant research report is short (typically 3 to 8 pages), highly focused, and starts immediately with the hypothesis and testing results:
 1. **Title**: Concise, informative, $\le 20$ words.
-1b. **Author**: always `SIQuant Research` (already set in the template and in `hypoq.report.write_paper`).
+1b. **Author**: always `SIQuant Research` (already set in the template and in `hypo_harness.report.write_paper`).
 2. **Abstract**: Four mandatory labeled components plus a highlighted decision line:
    - `\noindent \textbf{Hypothesis Formulation:}` Null ($H_0$) and Alternative ($H_1$) hypotheses.
    - `\textbf{Data \& Empirical Setting:}` Point-in-time sample details.
@@ -37,7 +37,7 @@ A compliant research report is short (typically 3 to 8 pages), highly focused, a
 ## Automated Compilation via Tectonic
 Compile with zero manual configuration using Tectonic:
 ```bash
-/home/kim/.local/bin/tectonic main.tex
+tectonic main.tex
 ```
 
 ## Python Helper: Exporting Polars DataFrames to LaTeX Tables

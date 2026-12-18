@@ -2,7 +2,7 @@
 name: global-macro-cross-asset
 description: Model cross-border macroeconomic transmission, sovereign yield curves (US Treasuries, Bunds, JGBs), currency pass-through (USD, EUR, JPY, CNY, VND), and commodity price shock propagation using Vector Autoregressions (VAR/VECM), local projections, and Diebold-Yilmaz connectedness.
 version: 1.0.0
-author: hypoq
+author: hypo-harness
 tags: [macro, yield-curve, cross-asset, fx-transmission, commodities, var, vecm, diebold-yilmaz, global]
 ---
 
@@ -11,13 +11,12 @@ tags: [macro, yield-curve, cross-asset, fx-transmission, commodities, var, vecm,
 ## Overview
 This skill establishes standardized quantitative methodologies for modeling international macroeconomic linkages, sovereign term structure dynamics, foreign exchange pass-through, and commodity price shock propagation across **Asia**, the **United States**, **Europe**, and global markets.
 
-Empirical datasets leveraged:
-* `data/macro/us_yield_curve_daily.parquet` (3M T-bill, 5Y/10Y T-notes, 30Y T-bond, 10Y-3M slope, CBOE VIX)
-* `data/macro/us_macro_daily.parquet` & `us_fed_balance_sheet_weekly.parquet` (DFF, EFFR, SOFR, Fed Balance Sheet)
-* `data/macro/eu_macro_daily.parquet` (EUR/USD, GBP/USD, EUR/GBP, EUR/CHF, EUR/JPY)
-* `data/macro/asia_macro_daily.parquet` (USD/JPY, USD/CNY, USD/KRW, USD/INR, USD/SGD, USD/HKD, AUD/USD, USD/VND)
-* `data/macro/global_commodities_daily.parquet` (Energy, Precious & Industrial Metals, Agricultural commodities)
-* `data/market/global_etfs_daily.parquet` (Sovereign bonds, credit spreads, equity benchmarks)
+Data comes from **data-harness** (`/dh:manager`; skills `/dh:macro`, `/dh:fx-crypto`, `/dh:commodities`), never copied here. Find series with `dh macro "federal funds"` and `dh instruments "usd jpy"`:
+* `yield_curve_1d` (government curves in long format: `market`, `curve`, `tenor`, `date`; US 3M to 30Y, plus `ca`, `eu`, `gb`, `jp`)
+* `macro_series` / `macro_series_meta` (FRED and other macro series in long format: DFF, EFFR, SOFR, Fed balance sheet, CPI, ...; slow series carry `available_at`), `macro_release_calendar`
+* `fx_ohlcv_1d` (USD/JPY, EUR/USD, USD/CNY, USD/KRW, USD/VND, ...), `future_ohlcv_1d` (energy, metals, agriculture), `commodity_fundamentals`, `commodity_positioning_1w`
+* `etf_ohlcv_1d` (sovereign bonds, credit, equity benchmarks), `index_ohlcv_1d` (equity indices and the VIX)
+* Python: `import data_harness as dh; dh.load("yield_curve_1d", market=["us"], start="2000-01-01")` returns a Polars DataFrame
 
 ---
 
@@ -44,8 +43,10 @@ import polars as pl
 import numpy as np
 import statsmodels.api as sm
 
-def analyze_yield_curve_regime(parquet_path: str = "data/macro/us_yield_curve_daily.parquet"):
-    df = pl.read_parquet(parquet_path).sort("date")
+def analyze_yield_curve_regime(curve: pl.DataFrame, vix: pl.DataFrame):
+    """curve = dh.load("yield_curve_1d", market=["us"]) in long format (date, tenor, value); vix = dh.load("index_ohlcv_1d", symbols=["^VIX"])."""
+    wide = curve.pivot(on="tenor", index="date", values="value").sort("date")
+    df = wide.rename({"3M": "tbill_3m", "5Y": "tnote_5y", "10Y": "tnote_10y"}).join(vix.select("date", pl.col("close").alias("cboe_vix")), on="date", how="inner")
     
     # Calculate daily changes in term premia & slope
     df_metrics = df.with_columns([
@@ -113,12 +114,13 @@ import polars as pl
 import statsmodels.api as sm
 
 def test_fx_rate_sensitivity(
-    fx_path: str = "data/macro/asia_macro_daily.parquet",
-    yc_path: str = "data/macro/us_yield_curve_daily.parquet",
+    fx: pl.DataFrame,
+    df_yc: pl.DataFrame,
     pair_symbol: str = "USDJPY=X"
 ):
-    df_fx = pl.read_parquet(fx_path).filter(pl.col("symbol") == pair_symbol).sort("date")
-    df_yc = pl.read_parquet(yc_path).sort("date")
+    """fx = dh.load("fx_ohlcv_1d", symbols=[pair_symbol]); df_yc = US curve and VIX as built in analyze_yield_curve_regime."""
+    df_fx = fx.filter(pl.col("symbol") == pair_symbol).sort("date").with_columns(pl.col("close").log().diff().alias("returns"))
+    df_yc = df_yc.sort("date")
 
     joined = df_fx.join(df_yc, on="date", how="inner").drop_nulls()
     

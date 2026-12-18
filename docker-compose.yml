@@ -1,47 +1,66 @@
+# Default stack: the dashboard with the SQLite + sqlite-vec database kept in ~/.cache/equitysi-hph.
+# Optional PostgreSQL + pgvector:  docker compose --profile postgres up -d postgres
+#   then set DATABASE_BACKEND=postgres and POSTGRES_HOST=postgres in .env
+# Behind Traefik: add  -f compose.traefik.yaml  (see docs/DEPLOY_TRAEFIK.md)
 services:
-  postgres:
-    image: pgvector/pgvector:pg16
-    container_name: hypoq-postgres
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-hypoq}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hypoq_secret}
-      POSTGRES_DB: ${POSTGRES_DB:-hypoq}
-    ports:
-      - "${POSTGRES_PORT:-5432}:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hypoq} -d ${POSTGRES_DB:-hypoq} || exit 1"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-      start_period: 5s
-
-  hypoq-web:
+  hph-web:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: hypoq-web
+      args:
+        DATA_HARNESS_SPEC: ${DATA_HARNESS_SPEC:-}
+    image: hypo-harness:latest
+    container_name: hph-web
     restart: unless-stopped
     ports:
-      - "${PORT:-3030}:3000"
+      - "${HPH_PORT:-9877}:${HPH_PORT:-9877}"
     environment:
-      - NODE_ENV=production
-      - PORT=3000
-      - HYPOQ_DB=/app/hypoq.db
-      - DATABASE_URL=${DATABASE_URL:-sqlite:///app/hypoq.db}
+      NODE_ENV: production
+      PORT: ${HPH_PORT:-9877}
+      HPH_PORT: ${HPH_PORT:-9877}
+      HPH_NO_DAEMON: ${HPH_NO_DAEMON:-1}
+      DATABASE_BACKEND: ${DATABASE_BACKEND:-sqlite}
+      DATABASE_DSN: ${DATABASE_DSN:-}
+      SQLITE_PATH: /var/lib/hph/state/hph.db
+      POSTGRES_HOST: ${POSTGRES_HOST:-postgres}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_USER: ${POSTGRES_USER:-hph}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      POSTGRES_DB: ${POSTGRES_DB:-hph}
+      HPH_EMBEDDING_MODEL: ${HPH_EMBEDDING_MODEL:-BAAI/bge-small-en-v1.5}
+      NEXT_PUBLIC_DH_URL: ${NEXT_PUBLIC_DH_URL:-http://dh.equitysi.local}
+      DH_HOME: /var/lib/hph/dh
     volumes:
-      - ./data:/app/data:ro
-      - ./hypoq.db:/app/hypoq.db:rw
+      - ${HOME}/.cache/equitysi-hph:/var/lib/hph/state:rw
+      - ${HOME}/.cache/equitysi-dh:/var/lib/hph/dh:ro
       - ./researches:/app/researches:ro
       - ./templates:/app/templates:ro
     healthcheck:
-      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:3000/api/healthz || exit 1"]
+      test: ["CMD", "python", "-c", "import urllib.request,os;urllib.request.urlopen('http://127.0.0.1:%s/api/healthz'%os.environ.get('PORT','9877'),timeout=4)"]
       interval: 15s
       timeout: 5s
       retries: 3
-      start_period: 10s
+      start_period: 20s
+
+  postgres:
+    profiles: ["postgres"]
+    image: pgvector/pgvector:pg16
+    container_name: hph-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-hph}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      POSTGRES_DB: ${POSTGRES_DB:-hph}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hph} -d ${POSTGRES_DB:-hph}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
 
 volumes:
   postgres_data:

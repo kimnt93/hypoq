@@ -2,7 +2,7 @@
 name: global-equity-factor-modeling
 description: Construct, evaluate, and backtest cross-sectional and time-series factor models (Fama-French, momentum, quality, low-volatility, size, and value) across US, European, and Asian equity markets.
 version: 1.0.0
-author: hypoq
+author: hypo-harness
 tags: [equities, factors, fama-french, momentum, multi-region, asia, europe, us, portfolio-construction]
 ---
 
@@ -11,11 +11,11 @@ tags: [equities, factors, fama-french, momentum, multi-region, asia, europe, us,
 ## Overview
 This skill specifies the operational framework for multi-region equity factor research. It enables systematic testing of whether empirical asset pricing anomalies (Size, Value, Momentum, Quality, Low-Volatility) exhibit cross-regional portability across the **United States**, **Europe**, and **Asia**.
 
-Empirical datasets leveraged:
-* `data/market/us_equities_daily.parquet` & `us_indices_daily.parquet`
-* `data/market/eu_equities_daily.parquet` & `eu_indices_daily.parquet`
-* `data/market/asia_equities_daily.parquet` & `asia_indices_daily.parquet`
-* `data/market/global_etfs_daily.parquet` (Factor benchmarks: SPY, IWM, QQQ, EFA, EEM, INDA, FXI, EWJ)
+Data comes from **data-harness** (`/dh:manager`; skills `/dh:equities`, `/dh:indices-etf-factors`, `/dh:fundamentals`), never copied here. List and understand tables with `hph datasets` and `dh describe <table>`:
+* `equity_ohlcv_1d` (one table for every country: `market` = `us`, `gb`, `de`, `jp`, `kr`, `hk`, `cn`, `vn`, ...), `corporate_actions`, `classification`, `index_membership`
+* `index_ohlcv_1d` (equity indices), `etf_ohlcv_1d` (factor benchmarks such as SPY, IWM, QQQ, EFA, EEM), `factor_returns_1d` (Fama-French / Kenneth French library by region)
+* `fundamental_facts`, `fundamental_ratios` (point-in-time on `available_at`; see `/dh:point-in-time`)
+* Python: `import data_harness as dh; dh.load("equity_ohlcv_1d", market=["us", "jp"], symbols=["AAPL"], start="2015-01-01")` returns a Polars DataFrame
 
 ---
 

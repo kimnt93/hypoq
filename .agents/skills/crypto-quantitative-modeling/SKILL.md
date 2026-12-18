@@ -2,7 +2,7 @@
 name: crypto-quantitative-modeling
 description: Quantitative modeling of cryptocurrency market microstructure, high-volatility regime switching, cross-asset spillover (crypto vs equities and gold), momentum and mean-reversion anomalies, and tail risk estimation.
 version: 1.0.0
-author: hypoq
+author: hypo-harness
 tags: [crypto, bitcoin, ethereum, volatility, cross-asset, tail-risk, momentum, var-cvar, econometrics]
 ---
 
@@ -11,11 +11,10 @@ tags: [crypto, bitcoin, ethereum, volatility, cross-asset, tail-risk, momentum, 
 ## Overview
 This skill defines the empirical modeling protocol for digital assets and cryptocurrencies. Cryptocurrencies operate 24/7/365 with fat-tailed return distributions, regime shifts, and intermittent liquidity shocks.
 
-Empirical datasets leveraged:
-* `data/crypto/crypto_top_assets_daily.parquet` (Daily OHLCV, returns, and 30-day realized volatility for BTC, ETH, SOL, BNB, XRP, ADA, DOGE, AVAX, LINK, DOT, NEAR)
-* `data/crypto/crypto_market_daily.parquet` (ETH/BTC ratio, aggregate volume proxy, 30-day rolling correlation with S&P 500 and Gold)
-* `data/market/us_indices_daily.parquet` (`^GSPC`, `^NDX`)
-* `data/macro/global_commodities_daily.parquet` (`GC=F` Gold, `CL=F` Crude Oil)
+Data comes from **data-harness** (`/dh:manager`, skill `/dh:fx-crypto`); never copy it into this repository. Find symbols with `dh instruments bitcoin --class crypto`, columns and caveats with `dh describe <table>`:
+* `crypto_ohlcv_1d` (daily OHLCV of the major coins, `market="crypto"`), `crypto_funding_8h` (perpetual funding, 8-hour, point-in-time on `available_at`), `crypto_derivatives_1d` (open interest, basis)
+* `index_ohlcv_1d` (`^GSPC`, `^NDX`, VIX), `future_ohlcv_1d` (gold `GC=F`, crude `CL=F`), `etf_ohlcv_1d`
+* Python: `import data_harness as dh; dh.load("crypto_ohlcv_1d", market=["crypto"], symbols=["BTC-USD"], start="2018-01-01")` returns a Polars DataFrame
 
 ---
 
@@ -41,14 +40,14 @@ $$\sigma_{\text{GK}}^2 = 0.511 \left[ \ln \left( \frac{H_t}{L_t} \right) \right]
 import polars as pl
 import numpy as np
 
-def compute_crypto_volatility_estimators(parquet_path: str = "data/crypto/crypto_top_assets_daily.parquet"):
-    df = pl.read_parquet(parquet_path)
-    
+def compute_crypto_volatility_estimators(df: pl.DataFrame):
+    """`df` = dh.load("crypto_ohlcv_1d", market=["crypto"], symbols=[...]) with date, symbol, open, high, low, close."""
+    df = df.sort(["symbol", "date"])
     df_vol = df.with_columns([
         # Log Parkinson Volatility
         (np.sqrt((1.0 / (4.0 * np.log(2.0))) * (pl.col("high") / pl.col("low")).log() ** 2) * np.sqrt(365)).alias("vol_parkinson_annualized"),
-        # Standard Close-to-Close 30-day realized volatility
-        pl.col("volatility_30d")
+        # Standard close-to-close 30-day realized volatility, computed here (never typed)
+        (pl.col("close").log().diff().over("symbol").rolling_std(30) * np.sqrt(365)).alias("volatility_30d"),
     ])
     return df_vol
 ```
@@ -64,9 +63,16 @@ $$R_{\text{BTC}, t} = \alpha + \beta_1 R_{\text{SP500}, t} + \beta_2 R_{\text{Go
 import polars as pl
 import statsmodels.api as sm
 
-def estimate_macro_crypto_beta():
-    df_mkt = pl.read_parquet("data/crypto/crypto_market_daily.parquet").drop_nulls()
-    
+def estimate_macro_crypto_beta(btc: pl.DataFrame, spx: pl.DataFrame, gold: pl.DataFrame):
+    """Each argument is a dh.load(...) frame of one symbol (date, close). Dates are inner-joined: no weekend equity prices are invented."""
+    def ret(df, name):
+        return df.sort("date").select("date", (pl.col("close").log().diff()).alias(name))
+
+    df_mkt = ret(btc, "btc").join(ret(spx, "sp500"), on="date").join(ret(gold, "gold"), on="date").drop_nulls()
+    df_mkt = df_mkt.with_columns([
+        pl.rolling_corr("btc", "sp500", window_size=30).alias("btc_sp500_corr_30d"),
+        pl.rolling_corr("btc", "gold", window_size=30).alias("btc_gold_corr_30d"),
+    ]).drop_nulls()
     # 30-day rolling correlation summary
     summary = df_mkt.select([
         pl.col("btc_sp500_corr_30d").mean().alias("mean_corr_sp500"),

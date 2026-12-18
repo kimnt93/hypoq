@@ -2,7 +2,7 @@
 name: paper-pdf-to-md
 description: Extract, convert, and summarize research paper PDFs into structured Markdown using anymd and Python, extracting hypotheses, mathematical models, and empirical results.
 version: 1.0.0
-author: hypoq
+author: hypo-harness
 tags: [pdf, markdown, anymd, parsing, literature, extraction]
 ---
 
@@ -17,13 +17,13 @@ This skill provides automated conversion of academic research papers from PDF fo
 - Creating readable text summaries for the web dashboard or autonomous cross-study comparisons.
 
 ## Command-Line Execution via `anymd`
-The system utilizes `anymd` (`/home/kim/.bun/bin/anymd`) for fast, clean PDF conversion:
+The system utilizes `anymd` (`anymd`) for fast, clean PDF conversion:
 ```bash
 # Convert a full PDF paper into Markdown
-/home/kim/.bun/bin/anymd paper.pdf -o paper.md
+anymd paper.pdf -o paper.md
 
 # Convert specific pages (e.g., Abstract and Methodology)
-/home/kim/.bun/bin/anymd paper.pdf -p 1-5 -o methodology.md
+anymd paper.pdf -p 1-5 -o methodology.md
 ```
 
 ## Python Integration

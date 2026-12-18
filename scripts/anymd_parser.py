@@ -9,7 +9,7 @@ import os
 import subprocess
 import shutil
 
-ANYMD_BIN = shutil.which("anymd") or "/home/kim/.bun/bin/anymd"
+ANYMD_BIN = os.environ.get("ANYMD_BIN") or shutil.which("anymd") or "anymd"
 
 def parse_to_markdown(file_or_url, pages=None, max_tokens=None, output_path=None):
     """

@@ -1,0 +1,22 @@
+# Overlay: expose the dashboard through an existing Traefik.
+#   docker compose -f docker-compose.yml -f compose.traefik.yaml up -d --build      (make up-traefik)
+# Host, network, entrypoint and port are configurable, see docs/DEPLOY_TRAEFIK.md.
+services:
+  hph-web:
+    ports: !reset []
+    networks:
+      - traefik
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: ${HPH_TRAEFIK_NETWORK:-traefik-network}
+      traefik.http.routers.hph.rule: Host(`${HPH_TRAEFIK_HOST:-hph.equitysi.local}`)
+      traefik.http.routers.hph.entrypoints: ${HPH_TRAEFIK_ENTRYPOINT:-web}
+      traefik.http.routers.hph.service: hph
+      traefik.http.services.hph.loadbalancer.server.port: "${HPH_PORT:-9877}"
+      traefik.http.services.hph.loadbalancer.healthcheck.path: /api/healthz
+      traefik.http.services.hph.loadbalancer.healthcheck.interval: 15s
+
+networks:
+  traefik:
+    name: ${HPH_TRAEFIK_NETWORK:-traefik-network}
+    external: true

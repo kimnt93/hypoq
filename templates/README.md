@@ -21,7 +21,7 @@ This LaTeX template is adapted from the Overleaf **Research Future Template** (`
 3. **Autonomous Compilation**:
    - Compiled with Tectonic (zero-configuration standalone TeX/BibTeX engine):
      ```bash
-     /home/kim/.local/bin/tectonic main.tex
+     tectonic main.tex
      ```
 
 ---

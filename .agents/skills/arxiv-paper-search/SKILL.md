@@ -2,7 +2,7 @@
 name: arxiv-paper-search
 description: Search academic literature via the arXiv API, fetch abstracts, authors, and BibTeX citations to position research hypotheses against existing literature.
 version: 1.0.0
-author: hypoq
+author: hypo-harness
 tags: [arxiv, literature, academic, papers, citations, bibtex]
 ---
 
@@ -39,7 +39,7 @@ def search_arxiv(query: str, max_results: int = 5) -> List[Dict]:
     }
     url = base_url + urllib.parse.urlencode(params)
     
-    req = urllib.request.Request(url, headers={"User-Agent": "hypoq/1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "hypo-harness/3.0"})
     with urllib.request.urlopen(req, timeout=15) as resp:
         xml_data = resp.read()
         

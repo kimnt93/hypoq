@@ -2,7 +2,7 @@
 name: polars-fast-data
 description: High-performance, zero-copy data manipulation using Polars, including point-in-time backward joins, rolling windows, and vectorized financial calculations.
 version: 1.0.0
-author: hypoq
+author: hypo-harness
 tags: [polars, dataframe, performance, zero-copy, point-in-time]
 ---
 
@@ -37,8 +37,9 @@ This skill establishes optimal Polars patterns for financial econometrics and al
 ### Recipe 1: Computing Log Returns & Rolling Volatility
 ```python
 import polars as pl
+import data_harness as dh      # data comes from data-harness (/dh:manager); a Polars DataFrame, never a copy of the files
 
-df = pl.read_parquet("data/market/vn_indices_daily.parquet")
+df = dh.load("index_ohlcv_1d", market=["vn"], symbols=["VNINDEX"], start="2015-01-01")
 
 returns_df = (
     df.filter(pl.col("symbol") == "VNINDEX")
@@ -58,15 +59,15 @@ $$\text{Basis}_t = \ln(F_t) - \ln(S_t), \quad \text{Carry}_t = r_{\text{interban
 ```python
 import polars as pl
 
-f_df = pl.read_parquet("data/market/vn_vn30f1m_derivatives_daily.parquet").select([
-    pl.col("date").str.to_date(),
+import data_harness as dh
+
+f_df = dh.load("future_ohlcv_1d", market=["vn"], symbols=["VN30F1M"]).select([
+    pl.col("date"),
     pl.col("close").alias("f_close")
 ])
 
-s_df = pl.read_parquet("data/market/vn_indices_daily.parquet").filter(
-    pl.col("symbol") == "VN30"
-).select([
-    pl.col("date").str.to_date(),
+s_df = dh.load("index_ohlcv_1d", market=["vn"], symbols=["VN30"]).select([
+    pl.col("date"),
     pl.col("close").alias("s_close")
 ])
 
@@ -84,8 +85,10 @@ basis_df = (
 ```python
 import polars as pl
 
-prices = pl.read_parquet("data/market/vn_top_equities_daily.parquet")
-floats = pl.read_parquet("data/market_structure/vn_free_float.parquet")
+import data_harness as dh
+
+prices = dh.load("equity_ohlcv_1d", market=["vn"], start="2020-01-01")
+floats = ...   # free-float ratio, shares outstanding and capping factor with their `available_at`: see /dh:market-structure (dh find "free float")
 
 # Join point-in-time float factor
 weighted = (

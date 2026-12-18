@@ -1,96 +1,54 @@
 ---
 name: data-exploration-js
-description: Explore, query, and transform Parquet datasets and SQLite databases directly in JavaScript/TypeScript using Arquero (JS pandas alternative), Hyparquet, and node:sqlite.
-version: 1.0.0
-author: hypoq
-tags: [javascript, node, arquero, hyparquet, sqlite, dataframe, fullstack]
+description: JavaScript / TypeScript patterns for the Next.js dashboard and Node scripts of hypo-harness - call the hph CLI and its JSON API (never open the database or the data lake from Node), reshape rows with Arquero, and render them.
+version: 2.0.0
+author: hypo-harness
+tags: [javascript, typescript, nextjs, arquero, hph-api, dashboard]
 ---
 
-# JavaScript Data Exploration Skill (Arquero + Hyparquet + node:sqlite)
+# JavaScript data exploration through `hph api`
 
 ## Overview
-This skill provides routines for querying Parquet files and SQLite databases in JavaScript and TypeScript environments (Next.js server routes, Node.js scripts, or Bun). It utilizes **Arquero** as the JavaScript alternative to Pandas/Polars, **Hyparquet** for pure-JS zero-native Parquet decoding, and `node:sqlite` for native database queries.
+The dashboard (`web/`) and any Node script talk to hypo-harness through **one interface: the `hph` command** (`hph api <endpoint> '<json>'`, the same envelope as `dh api`). Node never opens SQLite or PostgreSQL, never reads the data lake and never decodes Parquet: `hph api` answers from the database and from data-harness, through the warm daemon when it runs (milliseconds per call).
 
-## When to Use
-- Implementing Next.js API endpoints (`app/api/dataset-preview/route.ts` or `app/api/hypotheses/route.ts`).
-- Transforming, slicing, or aggregating Parquet datasets on the Node/Next.js backend without invoking external Python processes.
-- Querying `hypoq.db` inside fullstack JavaScript applications.
+Endpoints: `healthz`, `status`, `hypotheses {status, domain, limit, q}`, `hypothesis {id}`, `search {q, limit, domain, status}`, `datasets {domain}`, `dataset_preview {table, market, limit}`, `reports`, `report_file {path}`. Answers are `{"ok": true, "data": ...}` or `{"ok": false, "error": "..."}`.
 
-## Core Libraries
-- **Arquero** (`import * as aq from 'arquero'`): High-performance table/dataframe operations (filter, derive, groupby, rollup, sample, order) modeled after dplyr and pandas.
-- **Hyparquet** (`import { parquetRead } from 'hyparquet'`): Fast parser for Parquet buffers with `hyparquet-compressors` (ZSTD, Snappy).
-- **Node SQLite** (`import { DatabaseSync } from 'node:sqlite'`): Native synchronous SQLite client built into Node 22+.
+## Recipe 1: call hph from a Next.js route (no shell, arguments as an array)
+```typescript
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 
-## Implementation Recipes
+const run = promisify(execFile);
 
-### Recipe 1: Reading ZSTD Parquet into an Arquero DataFrame
-```javascript
-const fs = require('fs');
-const { parquetRead } = require('hyparquet');
-const { compressors } = require('hyparquet-compressors');
-const aq = require('arquero');
-
-function loadParquetAsArquero(filePath) {
-  return new Promise((resolve, reject) => {
-    try {
-      const buffer = fs.readFileSync(filePath);
-      const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
-
-      parquetRead({
-        file: arrayBuffer,
-        compressors,
-        rowFormat: 'object',
-        onComplete: (rows) => {
-          const dt = aq.from(rows);
-          resolve(dt);
-        }
-      });
-    } catch (err) {
-      reject(err);
-    }
-  });
-}
-
-// Example usage:
-// const dt = await loadParquetAsArquero("data/market/vn_indices_daily.parquet");
-// dt.filter(d => d.symbol === "VNINDEX")
-//   .orderby(aq.desc("date"))
-//   .slice(0, 10)
-//   .print();
-```
-
-### Recipe 2: Grouping and Summary Statistics in Arquero
-```javascript
-async function computeSectorSummary(dt) {
-  const summary = dt
-    .groupby('sector_name')
-    .rollup({
-      count: aq.op.count(),
-      avg_close: aq.op.mean('close'),
-      total_vol: aq.op.sum('volume')
-    })
-    .orderby(aq.desc('total_vol'));
-
-  return summary.objects();
+export async function hphApi<T>(endpoint: string, params: Record<string, unknown> = {}): Promise<T> {
+  const { stdout } = await run(process.env.HPH_BIN || 'hph', ['api', endpoint, JSON.stringify(params)], { timeout: 120_000, maxBuffer: 64 * 1024 * 1024 });
+  const res = JSON.parse(stdout);
+  if (!res.ok) throw new Error(res.error);
+  return res.data as T;
 }
 ```
+Validate every request parameter before it goes into the JSON (the CLI validates again, but the route is the first line of defence); never build a shell string.
 
-### Recipe 3: Querying SQLite Database via `node:sqlite`
+## Recipe 2: Arquero for reshaping rows that came back
 ```javascript
-const { DatabaseSync } = require('node:sqlite');
+import * as aq from 'arquero';
 
-function getHypotheses(dbPath = 'hypoq.db', status = null) {
-  const db = new DatabaseSync(dbPath);
-  let queryStr = 'SELECT id, title, statement, domain, metric_name, metric_value, p_value, status, pdf_path FROM hypotheses';
-  const params = [];
-
-  if (status) {
-    queryStr += ' WHERE status = ?';
-    params.push(status.toUpperCase());
-  }
-
-  queryStr += ' ORDER BY id DESC';
-  const stmt = db.prepare(queryStr);
-  return stmt.all(...params);
-}
+const dt = aq.from(rows);            // rows from hphApi('dataset_preview', { table: 'equity_ohlcv_1d', limit: 100 })
+const summary = dt
+  .groupby('symbol')
+  .rollup({ count: aq.op.count(), avg_close: aq.op.mean('close'), total_vol: aq.op.sum('volume') })
+  .orderby(aq.desc('total_vol'))
+  .objects();
 ```
+Arquero is for small result sets. Anything large is aggregated in data-harness (`dh sql`) or Polars, and only the result reaches the browser.
+
+## Recipe 3: hypotheses and semantic search
+```typescript
+const accepted = await hphApi('hypotheses', { status: 'ACCEPTED', limit: 50 });
+const hits = await hphApi('search', { q: 'gold safe haven during equity crashes', limit: 10 });   // English queries only
+```
+
+## Rules
+- English only in queries: translate before calling `search` (skill `hph-search`).
+- PDF reports: `report_file` returns a validated absolute path under `researches/`; stream that file, never a path taken from the browser.
+- Configuration (database, embedding model, data-harness link) belongs to the environment of the `hph` process, never to the browser.

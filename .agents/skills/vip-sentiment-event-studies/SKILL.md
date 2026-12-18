@@ -2,22 +2,20 @@
 name: vip-sentiment-event-studies
 description: Quantify financial market reactions, price jump dynamics, Cumulative Abnormal Returns (CAR), volatility spikes, and liquidity shifts triggered by high-impact executive, political, and central bank social media announcements (Donald Trump on Truth Social; FOMC communications).
 version: 1.0.0
-author: hypoq
+author: hypo-harness
 tags: [event-studies, car, social-media, trump, fomc, sec-8k, placebo]
 ---
 
 # Executive Posts, Central-Bank Communications & Filing Event Studies Skill
 
 ## Overview
-This skill specifies the quantitative protocol for measuring financial market reactions to unscheduled, high-impact social media posts, political executive announcements, and central bank statements. Free real sources in the data lake: Truth Social posts by Donald Trump (`global_vip_social_posts_raw`), FOMC statements and Fed speeches (`us_fed_communications`), FOMC rate decisions (`us_fed_fomc_rate_decisions_pit`) and SEC 8-K filings (`us_sec_8k_filings`). Other public figures (e.g. Elon Musk) are not available from a free key-less source and must not be simulated.
+This skill specifies the quantitative protocol for measuring financial market reactions to unscheduled, high-impact social media posts, political executive announcements, and central bank statements. Free real sources in data-harness: Truth Social posts by Donald Trump (`text_posts`, `source="truth_social"`), central-bank communications (`central_bank_comms`), policy rate decisions (`policy_rate_decisions`) and SEC filings (`filings`). Other public figures (e.g. Elon Musk) are not available from a free key-less source and must not be simulated.
 
-Empirical datasets leveraged:
-* `data/community/global_vip_social_posts_raw.parquet` (37k raw Truth Social posts by Donald Trump since 2022-02: exact UTC timestamp, text, replies, reposts, likes). It contains NO sentiment or reaction columns: derive keyword flags, counts or your own text features, and join returns yourself.
-* `data/community/us_fed_communications.parquet` (FOMC statements and speeches, full text, UTC timestamps), `data/community/us_sec_8k_filings.parquet` (8-K filing times and item codes) and `data/macro/us_fed_fomc_rate_decisions_pit.parquet`.
-* `data/community/global_hackernews_finance_posts.parquet` and `global_stackexchange_finance_questions.parquet` (raw discussion text for topic-attention proxies).
-* `data/market/us_equities_daily.parquet` (`TSLA`, `SPY`, `AAPL`, `NVDA`, `AMZN`)
-* `data/crypto/crypto_top_assets_daily.parquet` (`BTC-USD`, `DOGE-USD`, `ETH-USD`)
-* `data/macro/asia_macro_daily.parquet` & `cn_macro_daily.parquet` (`USDCNY=X`)
+Data comes from **data-harness** (`/dh:manager`; skill `/dh:events-text`), never copied here. Check coverage with `dh describe <table>`:
+* `text_posts` (partition `source`: `truth_social` ~38k posts of Donald Trump since 2022-02 with `available_at` in UTC and the raw `text`; also `hackernews`, `mastodon`, `stackexchange_*` for topic-attention proxies). It has NO sentiment or reaction columns: derive keyword flags, counts or your own text features, and join returns yourself.
+* `central_bank_comms` (statements and speeches, full text, UTC timestamps), `policy_rate_decisions` (decision date and rate change per bank), `filings` (SEC 8-K filing times and item codes), `news_articles`.
+* `equity_ohlcv_1d` (`TSLA`, `SPY`, `AAPL`, `NVDA`, `AMZN`), `index_ohlcv_1d` (`^GSPC`), `crypto_ohlcv_1d` (`BTC-USD`, `DOGE-USD`, `ETH-USD`), `fx_ohlcv_1d` (`USDCNY=X`)
+* Python: `import data_harness as dh; posts = dh.load("text_posts", symbols=None, ...)` or `dh.sql("select ... from text_posts where source = 'truth_social'")` returns a Polars DataFrame
 
 ---
 
@@ -103,13 +101,13 @@ import polars as pl
 import statsmodels.api as sm
 
 def estimate_post_sensitivity(
-    asset_file: str = "data/market/us_indices_daily.parquet",
-    asset_symbol: str = "^GSPC",
-    posts_file: str = "data/community/global_vip_social_posts_raw.parquet",
+    asset: pl.DataFrame,
+    posts: pl.DataFrame,
     keyword: str = r"\btariffs?\b",
 ):
-    asset = pl.read_parquet(asset_file).filter(pl.col("symbol") == asset_symbol).sort("date")
-    posts = pl.read_parquet(posts_file).with_columns(
+    """asset = dh.load("index_ohlcv_1d", symbols=["^GSPC"]); posts = text_posts rows of source == 'truth_social' (dh.sql)."""
+    asset = asset.sort("date").with_columns(pl.col("close").pct_change().alias("returns"))
+    posts = posts.with_columns(
         pl.col("text").str.to_lowercase().str.contains(keyword).cast(pl.Int32).alias("kw"),
         (pl.col("date") + pl.duration(days=1)).alias("next_day"),
     )

@@ -2,7 +2,7 @@
 name: ml-dl-rl-modeling
 description: Train, evaluate, and benchmark Machine Learning (Scikit-Learn), Deep Learning (PyTorch), and Reinforcement Learning (Stable-Baselines3) models for quantitative financial economics, return prediction, regime nowcasting, and dynamic portfolio optimization.
 version: 1.0.0
-author: hypoq
+author: hypo-harness
 tags: [machine-learning, deep-learning, reinforcement-learning, pytorch, stable-baselines3, scikit-learn, statsmodels]
 ---
 

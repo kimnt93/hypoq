@@ -1,8 +1,8 @@
 import json
 import os
 
-from hypoq.db import list_hypotheses, upsert_hypothesis
-from hypoq.harness import REPO_ROOT, audit_research
+from hypo_harness.db import list_hypotheses, upsert_hypothesis
+from hypo_harness.harness import REPO_ROOT, audit_research
 
 
 def _register(db_path, title="T", status="REJECTED", report_dir="researches/x"):
@@ -62,7 +62,7 @@ def test_audit_flags_missing_database_row(tmp_path, db_path):
 
 def test_audit_accepts_pipelines_that_use_finalize(tmp_path, db_path):
     d = _make_study(tmp_path)
-    open(os.path.join(d, "code", "run_pipeline.py"), "w").write("from hypoq.pipeline import finalize\nfinalize()\n")
+    open(os.path.join(d, "code", "run_pipeline.py"), "w").write("from hypo_harness.pipeline import finalize\nfinalize()\n")
     _register(db_path, report_dir=os.path.relpath(d, REPO_ROOT))
     assert audit_research(d, db_path)["ok"]
 
@@ -73,3 +73,10 @@ def test_audit_flags_missing_record(tmp_path, db_path):
     _register(db_path=db_path, report_dir=os.path.relpath(d, REPO_ROOT))
     report = audit_research(d, db_path)
     assert not report["ok"] and any("hypothesis_record.json" in p for p in report["problems"])
+
+
+def test_audit_still_accepts_legacy_hypoq_import(tmp_path, db_path):
+    d = _make_study(tmp_path)
+    open(os.path.join(d, "code", "run_pipeline.py"), "w").write("from hypoq.pipeline import finalize\nfinalize()\n")
+    _register(db_path, report_dir=os.path.relpath(d, REPO_ROOT))
+    assert audit_research(d, db_path)["ok"]

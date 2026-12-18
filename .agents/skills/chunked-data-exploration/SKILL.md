@@ -1,167 +1,82 @@
 ---
 name: chunked-data-exploration
-description: Explore, scan, filter, and analyze partitioned and chunked Parquet datasets (>100MB or multi-part splits) using Polars LazyFrames, predicate pushdown, partition pruning, and out-of-core streaming without memory bloat.
-version: 1.0.0
-author: hypoq
-tags: [parquet, chunking, out-of-core, streaming, polars, lazyframe, predicate-pushdown, big-data]
+description: Explore, scan, filter and aggregate the large hive-partitioned Parquet tables of data-harness (equity_ohlcv_1d has 146M rows) with Polars LazyFrames, DuckDB (dh sql), predicate pushdown, partition pruning and streaming, without loading them into RAM.
+version: 2.0.0
+author: hypo-harness
+tags: [parquet, partitions, out-of-core, streaming, polars, lazyframe, duckdb, data-harness]
 ---
 
-# Chunked Parquet Data Exploration & Multi-Part Streaming Skill
+# Large-table exploration over data-harness
 
 ## Overview
-This skill defines the operational protocol for autonomous AI agents to explore, query, and join **partitioned, chunked, or multi-part Parquet datasets** without loading entire files into host RAM.
+hypo-harness stores no market data: every table lives in data-harness (`/dh:manager`) as hive-partitioned Parquet under
+`~/.cache/equitysi-dh/data/<domain>/<table>/<partition>=<value>/part.parquet`. The biggest tables are far larger than RAM, so the rules are:
+1. **Never read a whole table.** Ask for the slice you need: `dh.load(table, market=[...], symbols=[...], start=..., end=...)`, or scan lazily.
+2. **Prune partitions first** (`market=us`, `source=truth_social`), then filter by symbol and date, then select columns, then `collect`.
+3. **Aggregate out of core**: `dh.sql("select ...")` (DuckDB over every table, views = table ids) or `lf.collect(engine="streaming")`.
+4. Look before you load: `hph datasets`, `dh describe <table>`, `dh sample <table> -n 5 --market us`, `dh profile <table>`.
 
-### Core Constraints & GitHub Limit Invariant
-1. **GitHub 100MB File Boundary**: Any single file exceeding 100MB is blocked by GitHub. When empirical quantitative series expand beyond ~90MB, they are automatically partitioned into balanced part chunks (`dataset_part001.parquet`, `dataset_part002.parquet`, etc.) or temporal directories (`dataset/year=YYYY/*.parquet`).
-2. **Never Read Entire Chunked Tables into RAM**: Never use `pl.read_parquet(...)` across a list of large multi-part files.
-3. **Always Scan Lazily**: Always instantiate `pl.scan_parquet(...)` and filter with predicate pushdown before calling `.collect(streaming=True)`.
-
----
-
-## 1. Multi-Part Scanning & Automatic Chunk Discovery
-
-Polars natively supports glob expressions to scan all parts as a single continuous virtual table:
-
+## 1. Load a slice (the default)
 ```python
-import polars as pl
-import glob
-import os
+import data_harness as dh
 
-def scan_chunked_dataset(dataset_pattern: str) -> pl.LazyFrame:
-    """
-    Seamlessly scans single Parquet files or multi-part chunked patterns with zero RAM overhead.
-    
-    Examples:
-        lf = scan_chunked_dataset("data/market/us_equities_daily*.parquet")
-        lf = scan_chunked_dataset("data/market/chunked_orderbook/*.parquet")
-    """
-    matching_files = sorted(glob.glob(dataset_pattern))
-    if not matching_files:
-        raise FileNotFoundError(f"No Parquet files found matching pattern: {dataset_pattern}")
-        
-    print(f">>> Scanning {len(matching_files)} Parquet partition(s):")
-    for f in matching_files[:3]:
-        mb = os.path.getsize(f) / (1024 * 1024)
-        print(f"    - {os.path.basename(f)} ({mb:.2f} MB)")
-    if len(matching_files) > 3:
-        print(f"    - ... and {len(matching_files) - 3} more parts.")
-
-    # Polars scans all matching files in parallel with zero-copy
-    lf = pl.scan_parquet(dataset_pattern)
-    return lf
+px = dh.load("equity_ohlcv_1d", market=["us"], symbols=["AAPL", "MSFT"], start="2018-01-01")      # Polars DataFrame
 ```
 
----
-
-## 2. Predicate Pushdown & Partition Pruning
-
-When filtering by symbol, date range, or region, Polars pushes filters down to the Parquet row-group level, reading only the necessary bytes from disk:
-
+## 2. Scan lazily with predicate pushdown
 ```python
 import polars as pl
-from datetime import date
+from pathlib import Path
 
-def query_ticker_time_window(
-    dataset_pattern: str,
-    target_symbol: str,
-    start_date: str,
-    end_date: str
-) -> pl.DataFrame:
-    """
-    Demonstrates zero-copy predicate pushdown across chunked partitions.
-    """
-    lf = pl.scan_parquet(dataset_pattern)
-    
-    # Filters are applied BEFORE decompression and loading into memory
-    filtered_df = (
-        lf.filter(
-            (pl.col("symbol") == target_symbol) &
-            (pl.col("date") >= pl.lit(start_date).str.to_date()) &
-            (pl.col("date") <= pl.lit(end_date).str.to_date())
-        )
+LAKE = Path.home() / ".cache" / "equitysi-dh" / "data"          # read only: never write here
+
+
+def scan_table(domain: str, table: str, market: str | None = None) -> pl.LazyFrame:
+    """Lazy view of one data-harness table; `market` prunes the partition before any file is opened."""
+    pattern = LAKE / domain / table / (f"market={market}" if market else "*") / "*.parquet"
+    return pl.scan_parquet(str(pattern), hive_partitioning=True)
+
+
+def window(symbol: str, start: str, end: str) -> pl.DataFrame:
+    lf = scan_table("prices", "equity_ohlcv_1d", market="us")
+    return (
+        lf.filter((pl.col("symbol") == symbol) & (pl.col("date") >= pl.lit(start).str.to_date()) & (pl.col("date") <= pl.lit(end).str.to_date()))
+        .select("date", "symbol", "close", "volume")
         .sort("date")
         .collect()
     )
-    
-    print(f"Query returned {len(filtered_df):,} rows for {target_symbol} ({start_date} to {end_date})")
-    return filtered_df
 ```
 
----
-
-## 3. Streaming Out-of-Core Aggregations
-
-For calculating summary metrics (mean returns, realized volatility, max drawdown, value traded) across millions of rows without memory spikes, activate Polars streaming mode:
-
+## 3. Out-of-core aggregation
 ```python
-import polars as pl
-
-def compute_chunked_summary_stats(dataset_pattern: str) -> pl.DataFrame:
-    """
-    Computes cross-sectional summary statistics using out-of-core streaming execution.
-    """
-    lf = pl.scan_parquet(dataset_pattern)
-    
-    summary = (
-        lf.group_by("symbol")
+def summary_by_symbol(lf: pl.LazyFrame) -> pl.DataFrame:
+    """Cross-sectional summary of a (symbol, date, close) table with streaming execution: batches pass through RAM, the table is never materialised."""
+    return (
+        lf.sort("date")
+        .with_columns(pl.col("close").pct_change().over("symbol").alias("returns"))
+        .group_by("symbol")
         .agg([
             pl.len().alias("total_observations"),
             pl.col("date").min().alias("start_date"),
             pl.col("date").max().alias("end_date"),
-            pl.col("close").last().alias("latest_close"),
-            pl.col("returns").mean().alias("mean_daily_return"),
-            (pl.col("returns").std() * 100 * (252**0.5)).alias("annualized_vol_pct"),
-            pl.col("volume").mean().alias("mean_daily_volume"),
+            (pl.col("returns").std() * (252 ** 0.5)).alias("annualized_vol"),
         ])
         .sort("total_observations", descending=True)
-        .collect(streaming=True)  # Streams batches through RAM without full materialization
+        .collect(engine="streaming")
     )
-    return summary
 ```
+The same in SQL, which DuckDB runs out of core: `dh sql "select symbol, count(*) n, min(date), max(date) from equity_ohlcv_1d where market = 'us' group by 1 order by n desc limit 20"`.
 
----
-
-## 4. Multi-Dataset Point-in-Time (PIT) As-Of Joins on Chunked Data
-
-To execute an econometric event study or factor backtest combining chunked market prices with low-frequency macro announcements:
-
+## 4. Point-in-time as-of joins on big data
+Join slow data on the instant the public could know it (`available_at`), never on the period it describes (`/dh:point-in-time`):
 ```python
-import polars as pl
-
-def point_in_time_chunked_join(
-    chunked_equity_pattern: str,
-    macro_parquet_path: str,
-    target_ticker: str
-) -> pl.DataFrame:
-    """
-    Executes a Point-in-Time backward alignment between chunked equities and macro indicators.
-    """
-    # 1. Lazily scan chunked equity files and filter target ticker
-    lf_equity = (
-        pl.scan_parquet(chunked_equity_pattern)
-        .filter(pl.col("symbol") == target_ticker)
-        .sort("date")
-    )
-    
-    # 2. Lazily scan macro indicators
-    lf_macro = pl.scan_parquet(macro_parquet_path).sort("date")
-    
-    # 3. Perform backward as-of join with zero look-ahead bias
-    df_joined = (
-        lf_equity.join_asof(
-            lf_macro,
-            on="date",
-            strategy="backward"
-        )
-        .collect()
-    )
-    return df_joined
+def point_in_time_join(prices: pl.DataFrame, macro: pl.DataFrame) -> pl.DataFrame:
+    """prices: date, symbol, close.  macro: available_at (datetime, UTC), value of one series, already lagged by its publication delay."""
+    macro = macro.sort("available_at").with_columns(pl.col("available_at").dt.date().alias("known_on"))
+    return prices.sort("date").join_asof(macro, left_on="date", right_on="known_on", strategy="backward")
 ```
 
----
-
-## 5. Agent Verification Checklist
-When discovering or generating data:
-1. **Size Inspection**: Run `scripts/chunk_large_datasets.py` to confirm all files are $< 90$ MB.
-2. **Schema Uniformity**: Verify that all `_part*.parquet` files share identical column names and strict data types.
-3. **Glob Safety**: In Python research pipelines (`code/run_pipeline.py`), specify `path_or_glob = "data/domain/name*.parquet"` rather than fixed single file names whenever datasets may be chunked.
+## 5. Rules
+- The lake is read-only for hypo-harness. Intermediate results go in `researches/<id>/results/` as small CSV/JSON, never as copies of market tables.
+- Parquet column projection and `filter` before `collect`; avoid `.to_pandas()` and Python loops over rows.
+- A table that is missing, stale or wrong is fixed in data-harness (`dh doctor`, `dh validate`, `/dh:ingest`), not patched here.
