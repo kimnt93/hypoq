@@ -5,7 +5,7 @@ description: Start here - the manager of all hypo-harness (hph) skills. hph runs
 
 # hph-manager: the entry point of hypo-harness (`hph`)
 
-`data-harness -> hypo-harness`: **data-harness** (`dh`, skill `/dh:manager`) owns every market, macro, fundamental, flow and text dataset.
+`data-harness -> hypo-harness`: **data-harness** (`dh`, the single skill `data-harness`, invoked as `/dh:data-harness`) owns every market, macro, fundamental, flow and text dataset.
 **hypo-harness** (`hph`) owns what you *do* with it: the hypotheses, the dedup search, the audited pipelines under `researches/`, the PDFs and the dashboard.
 hypo-harness never downloads, copies or stores raw market data; it asks `dh`.
 
@@ -28,7 +28,7 @@ Add `--json` to any read command for machine output. `HPH_NO_DAEMON=1` disables 
 |---|---|
 | run a full research cycle (idea -> plan -> code -> experiment -> analyse -> results -> conclusion -> DB sync) | `hph-loop` |
 | find out whether an idea was already tested | `hph-search` (**English queries only**) |
-| find, load or understand data | `/dh:manager` -> `/dh:catalog`, `/dh:load`, `/dh:point-in-time`, `/dh:panel` |
+| find, load or understand data | `data-harness` skill -> `references/catalog-and-validation.md`, `references/loading-and-panels.md`, `references/point-in-time.md`, `references/domains/<group>.md` |
 | choose and compute a metric or test | `hypothesis-testing-stats` |
 | ML / deep learning / RL pipeline | `ml-dl-rl-modeling` (needs `uv sync --extra research` for torch) |
 | econometrics, event studies, factors, macro, crypto | the matching skill in `.agents/skills/` |
@@ -36,7 +36,7 @@ Add `--json` to any read command for machine output. `HPH_NO_DAEMON=1` disables 
 
 ## Non-negotiable rules (enforced by `hph audit`)
 1. **Computed, never typed.** Every number in a table, figure, paper, JSON or database row comes from `researches/<id>/code/run_pipeline.py`. The decision (`ACCEPTED`, `REJECTED`, `INCONCLUSIVE`) is derived from the pre-specified test. Null results are valid.
-2. **Real data only, from data-harness.** No synthetic, interpolated or zero-filled rows. Read `/dh:point-in-time` before joining slow data: no look-ahead.
+2. **Real data only, from data-harness.** No synthetic, interpolated or zero-filled rows. Read `references/point-in-time.md` of the `data-harness` skill before joining slow data: no look-ahead.
 3. **English only.** Hypotheses, titles, H0/H1, findings and search queries are written in English. Translate first, then search.
 4. **Hypothesis first.** Write H0, H1, the test and the multiple-testing correction before you look at results.
 5. **One finishing call:** `hypo_harness.pipeline.finalize(...)` writes the results JSON, the raw record, the paper and the PDF and registers the hypothesis idempotently.

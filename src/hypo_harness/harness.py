@@ -57,7 +57,7 @@ IDEA -> DEDUP (`hph search "<english query>"`; translate any non-English topic i
 2. Null results are valid results. Report them as REJECTED/INCONCLUSIVE.
 3. Strict point-in-time alignment; no look-ahead (`join_asof(strategy="backward")` for slow data).
 4. Correct for multiple testing when more than one test decides the outcome.
-5. Market, macro, fundamental and event data come from data-harness (`dh`, skill `/dh:manager`): find it with `hph datasets` / `dh find`, read it with
+5. Market, macro, fundamental and event data come from data-harness (`dh`, skill `data-harness`, `references/*.md`): find it with `hph datasets` / `dh find`, read it with
    `dh get` or the `data_harness` package. Never download or copy raw data into this repository, never use synthetic rows.
 6. Folder layout: `code/run_pipeline.py`, `results/empirical_results.json`, `figures/`, `main.tex`, `main.pdf`, `references.bib`.
 7. The pipeline must be re-runnable end-to-end and idempotent (`finalize` uses `upsert_hypothesis`).

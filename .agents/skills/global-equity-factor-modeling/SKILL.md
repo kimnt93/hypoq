@@ -11,10 +11,10 @@ tags: [equities, factors, fama-french, momentum, multi-region, asia, europe, us,
 ## Overview
 This skill specifies the operational framework for multi-region equity factor research. It enables systematic testing of whether empirical asset pricing anomalies (Size, Value, Momentum, Quality, Low-Volatility) exhibit cross-regional portability across the **United States**, **Europe**, and **Asia**.
 
-Data comes from **data-harness** (`/dh:manager`; skills `/dh:equities`, `/dh:indices-etf-factors`, `/dh:fundamentals`), never copied here. List and understand tables with `hph datasets` and `dh describe <table>`:
+Data comes from **data-harness** (skill `data-harness`; `references/domains/equities.md`, `references/domains/indices-etf-factors.md`, `references/domains/fundamentals.md`, `references/domains/instruments.md`), never copied here. List and understand tables with `hph datasets` and `dh describe <table>`:
 * `equity_ohlcv_1d` (one table for every country: `market` = `us`, `gb`, `de`, `jp`, `kr`, `hk`, `cn`, `vn`, ...), `corporate_actions`, `classification`, `index_membership`
 * `index_ohlcv_1d` (equity indices), `etf_ohlcv_1d` (factor benchmarks such as SPY, IWM, QQQ, EFA, EEM), `factor_returns_1d` (Fama-French / Kenneth French library by region)
-* `fundamental_facts`, `fundamental_ratios` (point-in-time on `available_at`; see `/dh:point-in-time`)
+* `fundamental_facts`, `fundamental_ratios` (point-in-time on `available_at`; see `references/point-in-time.md` of the `data-harness` skill)
 * Python: `import data_harness as dh; dh.load("equity_ohlcv_1d", market=["us", "jp"], symbols=["AAPL"], start="2015-01-01")` returns a Polars DataFrame
 
 ---

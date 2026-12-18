@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import stat
 import sys
 import types
@@ -169,3 +170,31 @@ def test_docker_build_installs_data_harness_by_default():
 def test_runtime_image_has_no_git():
     runtime = _repo_file("Dockerfile").split("AS runtime", 1)[1]
     assert "git" not in runtime.replace("github", "").lower()
+
+
+LEGACY_DH_SKILL = re.compile(
+    r"/dh:(manager|catalog|load|conventions|point-in-time|panel|validate|ingest|extract|pdf-understand|equities|"
+    r"indices-etf-factors|market-structure|commodities|fx-crypto|macro|fundamentals|vietnam-market|events-text)\b"
+)
+
+
+def test_no_legacy_data_harness_skill_references():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    paths = [os.path.join(root, name) for name in ("AGENTS.md", "DATA.md", "README.md")]
+    for top in ("skills", ".agents/skills", "src/hypo_harness"):
+        for base, dirs, files in os.walk(os.path.join(root, top)):
+            dirs[:] = [d for d in dirs if d != "__pycache__"]
+            paths += [os.path.join(base, f) for f in files if f.endswith((".md", ".py", ".txt", ".toml", ".yaml", ".yml", ".json"))]
+    assert len(paths) > 10
+    hits = []
+    for path in paths:
+        with open(path, encoding="utf-8") as fh:
+            for no, line in enumerate(fh, 1):
+                if LEGACY_DH_SKILL.search(line):
+                    hits.append(f"{os.path.relpath(path, root)}:{no}: {line.strip()}")
+    assert not hits, "\n".join(hits)
+
+
+def test_hph_skills_and_agent_skills_stay_in_sync():
+    for name in ("hph-manager", "hph-loop", "hph-search"):
+        assert _repo_file(f"skills/{name}/SKILL.md") == _repo_file(f".agents/skills/{name}/SKILL.md"), name

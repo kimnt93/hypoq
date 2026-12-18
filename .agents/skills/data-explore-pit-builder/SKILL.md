@@ -9,7 +9,7 @@ tags: [data, point-in-time, pit, fomc, announcements, events, data-harness]
 # Point-in-Time (PIT) event features
 
 ## Overview
-Event tables of data-harness (`policy_rate_decisions`, `central_bank_comms`, `earnings_events`, `filings`, `macro_release_calendar`, `capital_events`) carry the time words that make look-ahead impossible. This skill turns them into model-ready features. Read `/dh:point-in-time` first.
+Event tables of data-harness (`policy_rate_decisions`, `central_bank_comms`, `earnings_events`, `filings`, `macro_release_calendar`, `capital_events`) carry the time words that make look-ahead impossible. This skill turns them into model-ready features. Read `references/point-in-time.md` of the `data-harness` skill first.
 
 ## Point-in-time causality principles
 1. **Use the right time column.** `available_at` (UTC instant the public could first know it) decides what a model may see; `date` / `meeting_date` / `period_end` say what the fact is about; `effective_date` is when it legally applies. Never join on the reference period of a slow series.
@@ -46,4 +46,4 @@ Every number a study reports comes from such computed joins; event rows are neve
 4. Placebo dates (circular shift of the event series) must not produce the effect you report.
 
 ## A table that does not exist yet
-Build and register it in data-harness (`/dh:ingest`, `dh ingest-staged`, schema gate in `catalog/`), from an official feed with real timestamps, computing every value from the source. hypo-harness does not host data.
+Build and register it in data-harness (`data-harness` skill `references/ingest-and-extract.md`, `dh ingest-staged`, schema gate in `catalog/`), from an official feed with real timestamps, computing every value from the source. hypo-harness does not host data.

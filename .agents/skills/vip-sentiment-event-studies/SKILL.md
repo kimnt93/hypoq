@@ -11,7 +11,7 @@ tags: [event-studies, car, social-media, trump, fomc, sec-8k, placebo]
 ## Overview
 This skill specifies the quantitative protocol for measuring financial market reactions to unscheduled, high-impact social media posts, political executive announcements, and central bank statements. Free real sources in data-harness: Truth Social posts by Donald Trump (`text_posts`, `source="truth_social"`), central-bank communications (`central_bank_comms`), policy rate decisions (`policy_rate_decisions`) and SEC filings (`filings`). Other public figures (e.g. Elon Musk) are not available from a free key-less source and must not be simulated.
 
-Data comes from **data-harness** (`/dh:manager`; skill `/dh:events-text`), never copied here. Check coverage with `dh describe <table>`:
+Data comes from **data-harness** (skill `data-harness`; `references/domains/events-text.md`), never copied here. Check coverage with `dh describe <table>`:
 * `text_posts` (partition `source`: `truth_social` ~38k posts of Donald Trump since 2022-02 with `available_at` in UTC and the raw `text`; also `hackernews`, `mastodon`, `stackexchange_*` for topic-attention proxies). It has NO sentiment or reaction columns: derive keyword flags, counts or your own text features, and join returns yourself.
 * `central_bank_comms` (statements and speeches, full text, UTC timestamps), `policy_rate_decisions` (decision date and rate change per bank), `filings` (SEC 8-K filing times and item codes), `news_articles`.
 * `equity_ohlcv_1d` (`TSLA`, `SPY`, `AAPL`, `NVDA`, `AMZN`), `index_ohlcv_1d` (`^GSPC`), `crypto_ohlcv_1d` (`BTC-USD`, `DOGE-USD`, `ETH-USD`), `fx_ohlcv_1d` (`USDCNY=X`)
