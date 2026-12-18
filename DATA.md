@@ -1,7 +1,7 @@
 # DATA.md — Data in hypo-harness: it all comes from data-harness
 
 hypo-harness (`hph`) keeps **no market data**. Every price, macro series, fundamental, flow, event and text table lives in **data-harness**
-(`dh` command, `data_harness` Python package, skill `/dh:manager`, Parquet under `~/.cache/equitysi-dh`). This repository reads it; it never downloads,
+(`dh` command, `data_harness` Python package, the single `data-harness` skill with its `references/*.md`, Parquet under `~/.cache/equitysi-dh`). This repository reads it; it never downloads,
 copies or reformats it. The legacy `data/` folder and the ingestion scripts of the first release were removed in version 3 ([`docs/MIGRATION.md`](docs/MIGRATION.md)).
 
 ## 1. Reaching the data
@@ -14,8 +14,8 @@ copies or reformats it. The legacy `data/` folder and the ingestion scripts of t
 | a slice into a pipeline | `import data_harness as dh; dh.load("equity_ohlcv_1d", market=["us"], symbols=["SPY"], start="2015-01-01")` (Polars DataFrame) |
 | SQL over every table | `dh sql "select ..."`, `dh.sql("...")` (DuckDB, views = table ids) |
 | big tables | skill `chunked-data-exploration` |
-| point-in-time fundamentals | `dh.fundamentals_asof(...)`, skill `/dh:point-in-time` |
-| a missing or stale table | data-harness: `dh update <dataset>`, `/dh:ingest`, `dh validate` |
+| point-in-time fundamentals | `dh.fundamentals_asof(...)`, `data-harness` skill `references/point-in-time.md` |
+| a missing or stale table | data-harness: `dh update <dataset>`, `references/ingest-and-extract.md`, `dh validate` |
 
 `hph datasets` and `hph dataset preview` call `dh api tables` / `dh api rows` (or the `data_harness` package when it is importable). They never read Parquet themselves, so there is one source of truth.
 Without data-harness they answer with an explanation (`hph doctor` shows whether `dh` and the lake are reachable).

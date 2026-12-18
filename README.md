@@ -13,7 +13,7 @@
 data-harness (dh)                              hypo-harness (hph)
   market, macro, fundamentals, flows, text  -->  hypotheses, English semantic search, audited pipelines,
   Parquet in ~/.cache/equitysi-dh                PDFs and a dashboard; database in ~/.cache/equitysi-hph
-  /dh:manager skills, `dh` CLI + daemon          /hph-manager skills, `hph` CLI + daemon
+  data-harness skill, `dh` CLI + daemon          /hph-manager skills, `hph` CLI + daemon
 ```
 **data-harness owns all data.** hypo-harness never downloads, copies or stores market data: `hph datasets` and `hph dataset preview` ask `dh`, and pipelines read through the `data_harness` Python package. hypo-harness owns the *research*: 22 reference studies under `researches/`, the hypothesis database with vector search, the integrity audit, the paper build and the dashboard.
 

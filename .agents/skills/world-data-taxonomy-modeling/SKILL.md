@@ -11,7 +11,7 @@ tags: [macro, gics-sectors, factors, credit-spreads, fundamentals, valuation, cr
 ## Overview
 This skill operationalizes an institutional-grade, multi-domain quantitative modeling framework built on the data-harness lake. It bridges **Macroeconomic Activity**, **11 GICS Sectors**, **Smart Beta Factors**, **Credit Spreads & Maritime Transport**, **Implied Volatility Surfaces**, and **Corporate Accounting Fundamentals**.
 
-Data comes from **data-harness** (`/dh:manager`), never copied here. Find series with `dh macro "unemployment"`, `dh instruments XLF`, columns and caveats with `dh describe <table>`:
+Data comes from **data-harness** (skill `data-harness`; `references/domains/macro.md`, `references/domains/indices-etf-factors.md`, `references/domains/instruments.md`), never copied here. Find series with `dh macro "unemployment"`, `dh instruments XLF`, columns and caveats with `dh describe <table>`:
 * `macro_series` (+ `macro_series_meta`, `macro_release_calendar`): FRED PCE inflation, unemployment, NFCI, breakeven inflation, 10Y-2Y spread, M2, Debt/GDP, high-yield OAS. Slow series carry `available_at`: join on it.
 * `etf_ohlcv_1d`: the 11 GICS sector SPDRs (XLK, XLF, XLV, XLE, XLY, XLP, XLI, XLB, XLU, XLRE, XLC), factor ETFs (MTUM, QUAL, USMV, VLUE, VUG, IJR, IJH, NOBL), credit and duration ETFs (LQD, HYG, EMB, TIP, SHY, TLT, MUB, BDRY)
 * `index_ohlcv_1d`: implied-volatility indices (VIX, VVIX, OVX, GVZ); `factor_returns_1d`: Fama-French factors

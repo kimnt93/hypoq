@@ -11,7 +11,7 @@ tags: [crypto, bitcoin, ethereum, volatility, cross-asset, tail-risk, momentum, 
 ## Overview
 This skill defines the empirical modeling protocol for digital assets and cryptocurrencies. Cryptocurrencies operate 24/7/365 with fat-tailed return distributions, regime shifts, and intermittent liquidity shocks.
 
-Data comes from **data-harness** (`/dh:manager`, skill `/dh:fx-crypto`); never copy it into this repository. Find symbols with `dh instruments bitcoin --class crypto`, columns and caveats with `dh describe <table>`:
+Data comes from **data-harness** (skill `data-harness`, `references/domains/fx-crypto.md` and `references/domains/instruments.md`); never copy it into this repository. Find symbols with `dh instruments bitcoin --class crypto`, columns and caveats with `dh describe <table>`:
 * `crypto_ohlcv_1d` (daily OHLCV of the major coins, `market="crypto"`), `crypto_funding_8h` (perpetual funding, 8-hour, point-in-time on `available_at`), `crypto_derivatives_1d` (open interest, basis)
 * `index_ohlcv_1d` (`^GSPC`, `^NDX`, VIX), `future_ohlcv_1d` (gold `GC=F`, crude `CL=F`), `etf_ohlcv_1d`
 * Python: `import data_harness as dh; dh.load("crypto_ohlcv_1d", market=["crypto"], symbols=["BTC-USD"], start="2018-01-01")` returns a Polars DataFrame

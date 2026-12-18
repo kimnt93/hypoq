@@ -19,9 +19,9 @@ Status vocabulary: `ACCEPTED` = H1 supported by the pre-registered test, `REJECT
 
 ## Ground rules
 - The `hypo_harness/` package, `scripts/`, `web/` and `api.py` are frozen during research. Metrics and tests come from `hypothesis-testing-stats` (copy `scripts/quant_metrics.py` or write them there).
-- Data comes from data-harness only (`/dh:manager`): `import data_harness as dh; dh.load("equity_ohlcv_1d", market=["us"], symbols=["SPY"], start="2015-01-01")`.
-  Slow data (macro releases, fundamentals, free float) joins with `join_asof(..., strategy="backward")` on `available_at` after the publication lag (`/dh:point-in-time`).
-  Never add raw data, scripts that download markets, or synthetic rows to this repository. A missing source is a request to data-harness (`/dh:ingest`).
+- Data comes from data-harness only (skill `data-harness`, `references/loading-and-panels.md`): `import data_harness as dh; dh.load("equity_ohlcv_1d", market=["us"], symbols=["SPY"], start="2015-01-01")`.
+  Slow data (macro releases, fundamentals, free float) joins with `join_asof(..., strategy="backward")` on `available_at` after the publication lag (`data-harness` skill, `references/point-in-time.md`).
+  Never add raw data, scripts that download markets, or synthetic rows to this repository. A missing source is a request to data-harness (`data-harness` skill, `references/ingest-and-extract.md`).
 - Hypotheses, titles, H0/H1, findings and search queries are English.
 
 ## Steps

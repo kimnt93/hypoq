@@ -10,7 +10,7 @@ The ecosystem is `data-harness -> hypo-harness`: data-harness owns every dataset
 Whenever an AI agent (Claude, Codex, Hermes, Pi, OMP) is awakened in this repository, it must orient itself by reading:
 
 1. **[`RESEARCH.md`](RESEARCH.md)**: the research taxonomy, the modeling paradigms (Scikit-Learn, PyTorch, Stable-Baselines3, Statsmodels) and the causality invariants.
-2. **[`DATA.md`](DATA.md)**: how data reaches a study (always through data-harness: `dh`, the `data_harness` package, skill `/dh:manager`) and the point-in-time rules.
+2. **[`DATA.md`](DATA.md)**: how data reaches a study (always through data-harness: `dh`, the `data_harness` package, the single `data-harness` skill and its `references/*.md`) and the point-in-time rules.
 3. **[`skills/`](skills/)** and **[`.agents/skills/`](.agents/skills/)**: agent skills following the [AgentSkills.io](https://agentskills.io) standard. Start with `hph-manager`.
    * `hph-manager`: entry point of every hph task; routes to the other skills.
    * `hph-search`: English-only semantic dedup search. **Before `hph search`, translate and normalise any non-English request into a clean English quantitative research query.**
@@ -41,7 +41,7 @@ $$\text{Idea} \longrightarrow \text{Plan} \longrightarrow \text{Code} \longright
 
 ### Non-Negotiables
 1. **Computed, never typed (enforced by `hph audit`)**: every number in a table, figure, manuscript, `results/empirical_results.json` or database row is produced by `researches/<folder>/code/run_pipeline.py`. Never hand-type results, simulate or interpolate data, zero-fill missing values, or choose the decision by hand. The decision (`ACCEPTED` = $H_1$ supported, `REJECTED` = not supported, `INCONCLUSIVE`) is derived from the pre-specified test. Null results are valid results.
-2. **Real data only, from data-harness**: market, macro, fundamental, flow and text data come from `dh` / `data_harness`. Never add raw data, market-download scripts or synthetic rows to this repository; a missing source is a request to data-harness (`/dh:ingest`).
+2. **Real data only, from data-harness**: market, macro, fundamental, flow and text data come from `dh` / `data_harness`. Never add raw data, market-download scripts or synthetic rows to this repository; a missing source is a request to data-harness (`data-harness` skill, `references/ingest-and-extract.md`).
 3. **English only**: hypothesis statements, titles, null/alt formulations, findings and search queries are academic English. Translate first, then `hph search "<english query>"`.
 4. **Hypothesis first**: formulate explicit $H_0$ and $H_1$, the test and the multiple-testing correction *before* looking at results.
 5. **Deduplication check**: run `hph search "<english query>"` before writing code; do not repeat a `REJECTED` idea without a new angle.

@@ -11,7 +11,7 @@ tags: [macro, yield-curve, cross-asset, fx-transmission, commodities, var, vecm,
 ## Overview
 This skill establishes standardized quantitative methodologies for modeling international macroeconomic linkages, sovereign term structure dynamics, foreign exchange pass-through, and commodity price shock propagation across **Asia**, the **United States**, **Europe**, and global markets.
 
-Data comes from **data-harness** (`/dh:manager`; skills `/dh:macro`, `/dh:fx-crypto`, `/dh:commodities`), never copied here. Find series with `dh macro "federal funds"` and `dh instruments "usd jpy"`:
+Data comes from **data-harness** (skill `data-harness`; `references/domains/macro.md`, `references/domains/fx-crypto.md`, `references/domains/commodities.md`, `references/domains/instruments.md`), never copied here. Find series with `dh macro "federal funds"` and `dh instruments "usd jpy"`:
 * `yield_curve_1d` (government curves in long format: `market`, `curve`, `tenor`, `date`; US 3M to 30Y, plus `ca`, `eu`, `gb`, `jp`)
 * `macro_series` / `macro_series_meta` (FRED and other macro series in long format: DFF, EFFR, SOFR, Fed balance sheet, CPI, ...; slow series carry `available_at`), `macro_release_calendar`
 * `fx_ohlcv_1d` (USD/JPY, EUR/USD, USD/CNY, USD/KRW, USD/VND, ...), `future_ohlcv_1d` (energy, metals, agriculture), `commodity_fundamentals`, `commodity_positioning_1w`

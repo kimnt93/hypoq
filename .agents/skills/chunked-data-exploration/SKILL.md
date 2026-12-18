@@ -9,7 +9,7 @@ tags: [parquet, partitions, out-of-core, streaming, polars, lazyframe, duckdb, d
 # Large-table exploration over data-harness
 
 ## Overview
-hypo-harness stores no market data: every table lives in data-harness (`/dh:manager`) as hive-partitioned Parquet under
+hypo-harness stores no market data: every table lives in data-harness (skill `data-harness`) as hive-partitioned Parquet under
 `~/.cache/equitysi-dh/data/<domain>/<table>/<partition>=<value>/part.parquet`. The biggest tables are far larger than RAM, so the rules are:
 1. **Never read a whole table.** Ask for the slice you need: `dh.load(table, market=[...], symbols=[...], start=..., end=...)`, or scan lazily.
 2. **Prune partitions first** (`market=us`, `source=truth_social`), then filter by symbol and date, then select columns, then `collect`.
@@ -68,7 +68,7 @@ def summary_by_symbol(lf: pl.LazyFrame) -> pl.DataFrame:
 The same in SQL, which DuckDB runs out of core: `dh sql "select symbol, count(*) n, min(date), max(date) from equity_ohlcv_1d where market = 'us' group by 1 order by n desc limit 20"`.
 
 ## 4. Point-in-time as-of joins on big data
-Join slow data on the instant the public could know it (`available_at`), never on the period it describes (`/dh:point-in-time`):
+Join slow data on the instant the public could know it (`available_at`), never on the period it describes (`data-harness` skill, `references/point-in-time.md`):
 ```python
 def point_in_time_join(prices: pl.DataFrame, macro: pl.DataFrame) -> pl.DataFrame:
     """prices: date, symbol, close.  macro: available_at (datetime, UTC), value of one series, already lagged by its publication delay."""
@@ -79,4 +79,4 @@ def point_in_time_join(prices: pl.DataFrame, macro: pl.DataFrame) -> pl.DataFram
 ## 5. Rules
 - The lake is read-only for hypo-harness. Intermediate results go in `researches/<id>/results/` as small CSV/JSON, never as copies of market tables.
 - Parquet column projection and `filter` before `collect`; avoid `.to_pandas()` and Python loops over rows.
-- A table that is missing, stale or wrong is fixed in data-harness (`dh doctor`, `dh validate`, `/dh:ingest`), not patched here.
+- A table that is missing, stale or wrong is fixed in data-harness (`dh doctor`, `dh validate`, `data-harness` skill `references/ingest-and-extract.md`), not patched here.

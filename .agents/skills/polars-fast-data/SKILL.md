@@ -37,7 +37,7 @@ This skill establishes optimal Polars patterns for financial econometrics and al
 ### Recipe 1: Computing Log Returns & Rolling Volatility
 ```python
 import polars as pl
-import data_harness as dh      # data comes from data-harness (/dh:manager); a Polars DataFrame, never a copy of the files
+import data_harness as dh      # data comes from data-harness (skill data-harness); a Polars DataFrame, never a copy of the files
 
 df = dh.load("index_ohlcv_1d", market=["vn"], symbols=["VNINDEX"], start="2015-01-01")
 
@@ -88,7 +88,7 @@ import polars as pl
 import data_harness as dh
 
 prices = dh.load("equity_ohlcv_1d", market=["vn"], start="2020-01-01")
-floats = ...   # free-float ratio, shares outstanding and capping factor with their `available_at`: see /dh:market-structure (dh find "free float")
+floats = ...   # free-float ratio, shares outstanding and capping factor with their `available_at`: see references/domains/market-structure.md of the data-harness skill (dh find "free float")
 
 # Join point-in-time float factor
 weighted = (
