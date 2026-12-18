@@ -8,7 +8,7 @@ services:
       context: .
       dockerfile: Dockerfile
       args:
-        DATA_HARNESS_SPEC: ${DATA_HARNESS_SPEC:-}
+        DATA_HARNESS_SPEC: ${DATA_HARNESS_SPEC:-https://github.com/EquitySI/data-harness/archive/refs/heads/main.tar.gz}
     image: hypo-harness:latest
     container_name: hph-web
     restart: unless-stopped

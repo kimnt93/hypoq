@@ -21,9 +21,10 @@ COPY pyproject.toml README.md ./
 COPY src ./src
 COPY hypoq ./hypoq
 RUN uv pip install --no-deps .
-# Optional: the `dh` command for the Datasets tab, e.g.
-#   --build-arg DATA_HARNESS_SPEC="data-harness @ git+https://github.com/<org>/data-harness.git"
-ARG DATA_HARNESS_SPEC=
+# The `dh` command for the Datasets tab. The default is the data-harness source archive (no `git` needed
+# in the build stage). Override with another URL, wheel or requirement, or pass an empty value to build
+# an offline image without data-harness:  docker build --build-arg DATA_HARNESS_SPEC= .
+ARG DATA_HARNESS_SPEC="https://github.com/EquitySI/data-harness/archive/refs/heads/main.tar.gz"
 RUN if [ -n "$DATA_HARNESS_SPEC" ]; then uv pip install "$DATA_HARNESS_SPEC"; fi
 
 # ---- runtime ----------------------------------------------------------------------------------

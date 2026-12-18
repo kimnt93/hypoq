@@ -47,6 +47,7 @@ DATABASE_BACKEND=postgres POSTGRES_PASSWORD=... hph db-import
 | `HPH_DAEMON_IDLE_SECS` | `1800` | the daemon exits after this many idle seconds |
 | `HPH_HOST` / `HPH_PORT` | `0.0.0.0` / `9877` | `hph web` and the container port |
 | `NEXT_PUBLIC_DH_URL` | `http://dh.equitysi.local` | link to the data-harness dashboard in the status bar |
+| `DATA_HARNESS_SPEC` | the `EquitySI/data-harness` source archive | build-time only: what the Docker image installs to get `dh` (see `docs/DEPLOY_TRAEFIK.md`) |
 | `DH_BIN` / `DH_HOME` | `dh` on `PATH` / `~/.cache/equitysi-dh` | which `dh` to call, where its lake is (read-only) |
 | `HPH_ROOT` | the checkout | folder that holds `researches/`, `templates/`, `skills/` |
 | `HPH_AGENT_CMD_<NAME>` | built in | command template of one agent CLI for `hph run --execute` (`{prompt_file}`, `{root}`); legacy `HYPOQ_AGENT_CMD_<NAME>` still works |

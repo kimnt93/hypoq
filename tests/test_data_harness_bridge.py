@@ -146,3 +146,26 @@ def test_no_market_data_is_stored_in_the_repository():
     assert not leftovers, leftovers
     for name in ("download_all.py", "build_datasets.py", "verify_datasets.py", "update_data_docs.py"):
         assert not os.path.exists(os.path.join(root, "scripts", name))
+
+
+DH_ARCHIVE = "https://github.com/EquitySI/data-harness/archive/refs/heads/main.tar.gz"
+
+
+def _repo_file(name):
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, name), encoding="utf-8") as fh:
+        return fh.read()
+
+
+def test_docker_build_installs_data_harness_by_default():
+    assert f'ARG DATA_HARNESS_SPEC="{DH_ARCHIVE}"' in _repo_file("Dockerfile")
+    compose = _repo_file("docker-compose.yml")
+    assert "DATA_HARNESS_SPEC: ${DATA_HARNESS_SPEC:-" + DH_ARCHIVE + "}" in compose
+    assert "DH_HOME: /var/lib/hph/dh" in compose
+    assert "${HOME}/.cache/equitysi-dh:/var/lib/hph/dh:ro" in compose
+    assert "DATA_HARNESS_SPEC=" + DH_ARCHIVE in _repo_file(".env.example")
+
+
+def test_runtime_image_has_no_git():
+    runtime = _repo_file("Dockerfile").split("AS runtime", 1)[1]
+    assert "git" not in runtime.replace("github", "").lower()
