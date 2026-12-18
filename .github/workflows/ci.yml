@@ -20,7 +20,8 @@ jobs:
       - name: Unit tests, audit of the 22 studies
         run: |
           uv run pytest -q
-          uv run hph audit
+          HPH_NO_DAEMON=1 uv run hph db-import
+          HPH_NO_DAEMON=1 uv run hph audit
   compose:
     runs-on: ubuntu-latest
     steps:
