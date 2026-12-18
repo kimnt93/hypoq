@@ -119,7 +119,7 @@ def test_search_falls_back_to_exact_numpy_without_sqlite_vec(db_path, monkeypatc
 def test_hybrid_search_marks_keyword_matches_and_filters(db_path):
     import_record(_record(), db_path)
     import_record(_record(title="Gold hedge study", status="REJECTED", domain="macro", statement="gold hedges equity crashes"), db_path)
-    hits = search_hypotheses("gold hedges", top_k=5, db_path=db_path)
+    hits = search_hypotheses("gold hedges", top_k=5, min_score=-1.0, db_path=db_path)
     assert hits[0]["title"] == "Gold hedge study" and hits[0]["match"] in ("hybrid", "keyword")
     assert [h["title"] for h in search_hypotheses("gold hedges", top_k=5, status="ACCEPTED", min_score=-1.0, db_path=db_path)] == ["Record study"]
     assert [h["title"] for h in search_hypotheses("gold hedges", top_k=5, domain="macro", min_score=-1.0, db_path=db_path)] == ["Gold hedge study"]

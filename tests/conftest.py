@@ -1,3 +1,4 @@
+import zlib
 import os
 import sys
 
@@ -50,7 +51,7 @@ def fake_embeddings(request, monkeypatch):
     import hypo_harness.db as db
 
     def fake(text):
-        rng = np.random.default_rng(abs(hash(text)) % (2**32))
+        rng = np.random.default_rng(zlib.crc32(text.encode("utf-8")))
         v = rng.normal(size=16).astype("float32")
         return v / np.linalg.norm(v)
 
