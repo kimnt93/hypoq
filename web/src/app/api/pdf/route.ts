@@ -3,38 +3,24 @@ export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import fs from 'node:fs';
 import path from 'node:path';
-import { getProjectRoot } from '../../lib/paths';
+import { hphApi } from '../../../lib/hph';
 
+/** `hph api report_file` validates the path (inside researches/, a .pdf); Node only streams the answer. */
 export async function GET(request: NextRequest) {
-  const { searchParams } = new URL(request.url);
-  const relPath = searchParams.get('path');
-
-  if (!relPath) {
-    return NextResponse.json({ error: 'Missing path parameter' }, { status: 400 });
-  }
-
-  const allowedRoot = path.resolve(getProjectRoot(), 'researches');
-  const absPath = path.resolve(getProjectRoot(), relPath);
-
-  if (
-    !absPath.startsWith(allowedRoot + path.sep) ||
-    !absPath.toLowerCase().endsWith('.pdf') ||
-    !fs.existsSync(absPath)
-  ) {
-    return NextResponse.json({ error: 'PDF file not found' }, { status: 404 });
-  }
-
+  const rel = new URL(request.url).searchParams.get('path');
+  if (!rel) return NextResponse.json({ error: 'Missing path parameter' }, { status: 400 });
+  const res = await hphApi<{ path: string; name: string; size: number }>('report_file', { path: rel });
+  if (!res.ok) return NextResponse.json({ error: 'PDF file not found' }, { status: 404 });
   try {
-    const fileBuffer = fs.readFileSync(absPath);
-    return new NextResponse(fileBuffer, {
+    const buf = fs.readFileSync(res.data.path);
+    return new NextResponse(buf, {
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `inline; filename="${path.basename(absPath)}"`,
-        'Content-Length': fileBuffer.length.toString()
-      }
+        'Content-Disposition': `inline; filename="${path.basename(res.data.path)}"`,
+        'Content-Length': String(buf.length),
+      },
     });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    return NextResponse.json({ error: message }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: 'PDF file not found' }, { status: 404 });
   }
 }

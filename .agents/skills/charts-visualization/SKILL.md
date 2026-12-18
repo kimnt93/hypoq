@@ -2,7 +2,7 @@
 name: charts-visualization
 description: Render publication-grade financial charts and econometric figures using Polars and Seaborn/Matplotlib, outputting exclusively high-DPI PNGs.
 version: 1.0.0
-author: hypoq
+author: hypo-harness
 tags: [visualization, seaborn, matplotlib, polars, charts, figures]
 ---
 

@@ -2,7 +2,7 @@
 name: hypothesis-testing-stats
 description: Evaluation metrics and statistical inference for quantitative research - performance, risk, forecast accuracy, signal quality, HAC / bootstrap / placebo tests, multiple-testing control, event studies, validation splits - plus rules for writing a correct custom metric with Polars and NumPy when the catalogue does not cover it.
 version: 2.0.0
-author: hypoq
+author: hypo-harness
 tags: [statistics, econometrics, metrics, hypothesis-testing, newey-west, bootstrap, backtest-evaluation]
 ---
 
@@ -63,7 +63,7 @@ Write it yourself in the pipeline. This is expected (new method, user request, d
 4. **Handle missing data explicitly.** Never `fill_null(0)` a return, volume or price. Drop the rows (count them and report the count) or keep `null`/`NaN` and use NaN-aware reductions.
 5. **Mind the units.** Simple vs log returns, per-period vs annualised (`sqrt(periods)` for mean/vol ratios, geometric compounding for return), percent vs decimal, variance vs volatility.
 6. **Use the right dependence structure.** Overlapping horizons, persistent regressors and serially correlated losses need HAC errors or a block / stationary bootstrap, not an i.i.d. t-test. Use the same block length when comparing two series.
-7. **Seed everything** (`np.random.default_rng(seed)`) so a re-run produces identical numbers; `make seed` must reproduce the stored JSON.
+7. **Seed everything** (`np.random.default_rng(seed)`) so a re-run produces identical numbers; re-running the pipeline must reproduce the stored JSON.
 8. **Check it against a known answer before using it**: a case where you can derive the result by hand (constant series, perfectly correlated signal, a drawdown you can count). Put the check in a throw-away script or in `tests/`; synthetic data is allowed for testing a function, never for producing a reported result.
 9. **Prefer a one-sided, pre-specified test** whose rejection region you stated before running; report two-sided results only as descriptive.
 10. **Return plain floats / lists in the results dict** (`float(x)`), then format every number in the paper from that dict.

@@ -1,0 +1,148 @@
+import json
+import os
+import stat
+import sys
+import types
+
+import pytest
+
+from hypo_harness import api, cli, datasets
+
+TABLES = [{"id": "us_equities_daily", "title": "US equities, daily", "domain": "equities", "freq": "1d", "rows": 1000, "from": "2000-01-03", "to": "2026-12-17",
+           "symbols": 10, "mb": 1.5, "columns": 9, "stale": False, "age_days": 1, "grain": ["market", "symbol", "date"], "sources": [{"id": "x"}]}]
+
+
+def _fake_dh(tmp_path, answers, log=None):
+    """A `dh` executable that answers `dh api <endpoint> <json>` from a table and records every call."""
+    script = tmp_path / "fake-dh"
+    log = log or tmp_path / "dh-calls.log"
+    script.write_text(f"""#!{sys.executable}
+import json, sys
+argv = sys.argv[1:]
+open({str(log)!r}, "a").write(json.dumps(argv) + "\\n")
+answers = json.loads({json.dumps(json.dumps(answers))})
+assert argv[0] == "api", argv
+print(json.dumps(answers.get(argv[1], {{"ok": False, "error": "unknown endpoint " + argv[1]}})))
+""")
+    script.chmod(script.stat().st_mode | stat.S_IXUSR)
+    return script, log
+
+
+@pytest.fixture(autouse=True)
+def _fresh_cache():
+    datasets.clear_cache()
+    yield
+    datasets.clear_cache()
+
+
+def test_no_data_harness_gives_a_clear_error_not_a_crash():
+    res = datasets.list_tables()
+    assert res["ok"] is False and "data-harness is not available" in res["error"] and "never keeps market data" in res["error"]
+    assert datasets.lake_info()["available"] is False
+
+
+def test_tables_are_listed_through_dh_api_and_trimmed(tmp_path, monkeypatch):
+    script, log = _fake_dh(tmp_path, {"tables": {"ok": True, "data": TABLES}})
+    monkeypatch.setenv("DH_BIN", str(script))
+    res = datasets.list_tables("equities")
+    assert res["ok"] and res["data"][0]["id"] == "us_equities_daily" and "grain" not in res["data"][0] and "sources" not in res["data"][0]
+    assert json.loads(log.read_text().splitlines()[0]) == ["api", "tables", '{"domain": "equities"}']
+
+
+def test_answers_are_cached_for_a_short_time(tmp_path, monkeypatch):
+    script, log = _fake_dh(tmp_path, {"tables": {"ok": True, "data": TABLES}})
+    monkeypatch.setenv("DH_BIN", str(script))
+    datasets.list_tables()
+    datasets.list_tables()
+    assert len(log.read_text().splitlines()) == 1
+    datasets.clear_cache()
+    datasets.list_tables()
+    assert len(log.read_text().splitlines()) == 2
+
+
+def test_errors_are_not_cached(tmp_path, monkeypatch):
+    script, log = _fake_dh(tmp_path, {})
+    monkeypatch.setenv("DH_BIN", str(script))
+    assert datasets.list_tables()["ok"] is False
+    datasets.list_tables()
+    assert len(log.read_text().splitlines()) == 2
+
+
+def test_preview_passes_table_market_and_limit(tmp_path, monkeypatch):
+    rows = {"ok": True, "data": {"table": "us_equities_daily", "total": 123, "returned": 2, "columns": [{"name": "symbol", "type": "String"}], "rows": [{"symbol": "A"}, {"symbol": "B"}],
+                                 "sql": "SELECT ..."}}
+    script, log = _fake_dh(tmp_path, {"rows": rows})
+    monkeypatch.setenv("DH_BIN", str(script))
+    res = datasets.preview("us_equities_daily", market="us", limit=2)
+    assert res["ok"] and res["data"]["total"] == 123 and "sql" not in res["data"]
+    assert json.loads(json.loads(log.read_text().splitlines()[0])[2]) == {"table": "us_equities_daily", "limit": 2, "market": "us"}
+
+
+@pytest.mark.parametrize("bad", ["a b", "x;rm -rf /", "../etc", "", "t'--"])
+def test_preview_rejects_unsafe_table_ids_before_calling_dh(bad, tmp_path, monkeypatch):
+    script, log = _fake_dh(tmp_path, {"rows": {"ok": True, "data": {}}})
+    monkeypatch.setenv("DH_BIN", str(script))
+    assert datasets.preview(bad)["ok"] is False
+    assert not log.exists()
+
+
+def test_the_python_package_is_preferred_when_importable(monkeypatch):
+    calls = []
+    fake = types.ModuleType("data_harness")
+    fake_api = types.ModuleType("data_harness.api")
+    fake_api.call = lambda endpoint, params=None, actions=True: calls.append((endpoint, params, actions)) or {"ok": True, "data": TABLES}
+    fake.api = fake_api
+    monkeypatch.setitem(sys.modules, "data_harness", fake)
+    monkeypatch.setitem(sys.modules, "data_harness.api", fake_api)
+    res = datasets.list_tables()
+    assert res["ok"] and calls == [("tables", {}, False)]                 # actions=False: hypo-harness can never start a dh update
+    assert datasets.lake_info()["python_package"] is True
+
+
+def test_dh_that_prints_garbage_is_reported(tmp_path, monkeypatch):
+    script = tmp_path / "bad-dh"
+    script.write_text(f"#!{sys.executable}\nprint('not json at all')\n")
+    script.chmod(0o755)
+    monkeypatch.setenv("DH_BIN", str(script))
+    res = datasets.call("tables", {})
+    assert res["ok"] is False and "not JSON" in res["error"]
+
+
+def test_lake_info_reads_directories_only(tmp_path, monkeypatch):
+    home = tmp_path / "lake"
+    (home / "data" / "equities__us").mkdir(parents=True)
+    monkeypatch.setenv("DH_HOME", str(home))
+    info = datasets.lake_info()
+    assert info["lake"] is True and info["table_dirs"] == 1 and info["dashboard"] == "http://dh.equitysi.local"
+
+
+def test_cli_datasets_and_preview_delegate_to_dh(tmp_path, monkeypatch, capsys):
+    rows = {"ok": True, "data": {"table": "us_equities_daily", "total": 5, "returned": 1, "columns": [{"name": "symbol", "type": "String"}, {"name": "close", "type": "Float64"}],
+                                 "rows": [{"symbol": "AAPL", "close": 123.5}]}}
+    script, log = _fake_dh(tmp_path, {"tables": {"ok": True, "data": TABLES}, "rows": rows})
+    monkeypatch.setenv("DH_BIN", str(script))
+    assert cli.run(["datasets", "--domain", "equities"]) == 0
+    assert "us_equities_daily" in capsys.readouterr().out
+    assert cli.run(["datasets", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)[0]["rows"] == 1000
+    assert cli.run(["dataset", "preview", "us_equities_daily", "--market", "us", "--limit", "1"]) == 0
+    assert "AAPL" in capsys.readouterr().out
+    assert cli.run(["dataset", "preview", "bad table"]) == 1
+
+
+def test_api_endpoints_wrap_dh_errors_into_the_envelope(tmp_path, monkeypatch):
+    res = api.call("datasets", {})
+    assert res["ok"] is False and "data-harness is not available" in res["error"]
+    assert api.call("dataset_preview", {})["error"] == "'table' is required"
+
+
+def test_no_market_data_is_stored_in_the_repository():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    assert not os.path.isdir(os.path.join(root, "data"))
+    leftovers = []
+    for base, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in (".git", ".venv", "node_modules", ".next", ".pytest_cache")]
+        leftovers += [os.path.join(base, f) for f in files if f.endswith(".parquet")]
+    assert not leftovers, leftovers
+    for name in ("download_all.py", "build_datasets.py", "verify_datasets.py", "update_data_docs.py"):
+        assert not os.path.exists(os.path.join(root, "scripts", name))

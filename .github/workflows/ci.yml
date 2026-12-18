@@ -5,12 +5,35 @@ on:
 jobs:
   tests:
     runs-on: ubuntu-latest
+    env:
+      HPH_REQUIRE_MODEL: "1"
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: astral-sh/setup-uv@v5
+      - name: Install (torch / stable-baselines3 are only needed to re-run the DL and RL studies)
+        run: uv sync --frozen
+      - name: Cache the embedding model
+        uses: actions/cache@v4
         with:
-          python-version: "3.12"
-      - name: Install light dependencies (torch / stable-baselines3 are only needed to re-run the DL and RL studies)
-        run: pip install polars pyarrow numpy pandas scipy statsmodels scikit-learn requests beautifulsoup4 yfinance matplotlib pytest
-      - name: Unit tests and data-lake audit
-        run: python -m pytest -q
+          path: .pytest_cache/hph-models
+          key: hph-model-bge-small-en-v1.5
+      - name: Unit tests, audit of the 22 studies
+        run: |
+          uv run pytest -q
+          uv run hph audit
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compose files render
+        run: |
+          docker compose -f docker-compose.yml -f compose.traefik.yaml config > /dev/null
+          HPH_TRAEFIK_HOST=hph.example.test docker compose -f docker-compose.yml -f compose.traefik.yaml config | grep -q 'Host(`hph.example.test`)'
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cd web && npm ci && npm run build

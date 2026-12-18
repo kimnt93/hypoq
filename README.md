@@ -1,87 +1,84 @@
-# hypoq (Hypothesis × Quant) — A Harness for Autonomous AI Quantitative Research
+# hypo-harness (`hph`): Autonomous AI Quantitative Research on top of data-harness
 
-> **hypoq** is a harness that lets AI coding agents (Claude, Codex, Hermes, Pi, OMP) run falsifiable quantitative research on a **free, real, point-in-time-aware data lake**, and then *proves* that what they report is what they computed.
+> **hypo-harness** lets AI coding agents (Claude, Codex, Hermes, Pi, OMP) run falsifiable quantitative research on the real, point-in-time-aware data of **data-harness**, and then *proves* that what they report is what they computed.
+> Everything is one command: `hph`.
 
-[![GitHub repository](https://img.shields.io/badge/GitHub-kimnt93%2Fhypoq-blue.svg?logo=github)](https://github.com/kimnt93/hypoq.git)
-[![ML / DL / RL Stack](https://img.shields.io/badge/ML%2FDL%2FRL-PyTorch%20%7C%20Stable--Baselines3%20%7C%20Scikit--Learn-ee4c2c.svg)](https://pytorch.org/)
-[![Econometrics](https://img.shields.io/badge/Stats-Statsmodels%20%7C%20Scipy%20%7C%20Polars-2ca02c.svg)](https://www.statsmodels.org/)
-[![Deployment](https://img.shields.io/badge/Deploy-Docker%20Compose-2496ed.svg)](https://www.docker.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![LaTeX Compiler](https://img.shields.io/badge/LaTeX-Tectonic%20Engine-58a6ff.svg)](https://tectonic-typesetting.github.io/)
 
-<p align="center"><img src="assets/hypoq_tour.gif" alt="hypoq dashboard tour" width="720"></p>
+<p align="center"><img src="assets/hypoq_tour.gif" alt="dashboard tour (screens from the previous release)" width="720"></p>
 
-<table>
-<tr>
-<td align="center" width="25%"><img src="assets/ui_hypotheses.png" alt="Hypotheses and results"><br><sub>Hypotheses and results</sub></td>
-<td align="center" width="25%"><img src="assets/ui_dataset_preview.png" alt="Data lake preview"><br><sub>Data lake preview</sub></td>
-<td align="center" width="25%"><img src="assets/ui_manuscripts.png" alt="Manuscript list"><br><sub>Compiled manuscripts</sub></td>
-<td align="center" width="25%"><img src="assets/paper_page.png" alt="Generated paper, first page"><br><sub>Generated paper (author, decision badge)</sub></td>
-</tr>
-</table>
-
----
-
-## Why this exists
-
-Autonomous research agents are fast and fluent, which makes it easy for them to produce convincing but unfounded results (typed-in numbers, simulated data, decisions chosen to look good).
-hypoq makes that structurally hard:
-
-1. **Real data only.** `data/` holds 70 Parquet files (3.1M rows) downloaded from free, key-less public sources. Nothing is simulated, hand-typed, interpolated or zero-filled. Paid or login-only sources are excluded.
-2. **Numbers are computed, never typed.** Each study is a script (`researches/<id>/code/run_pipeline.py`) that writes its tables, figures, paper and database row from the same results dictionary (`hypoq.pipeline.finalize`).
-3. **Decisions come from the test.** `ACCEPTED` means the pre-registered test supports $H_1$, `REJECTED` that it does not. Null results are published as such.
-4. **An audit gate.** `python run.py --audit` fails any study without code, without a PDF, or whose JSON, paper and database status disagree.
-5. **A deduplication memory.** Every hypothesis is stored with a dense embedding so agents see what was already tested before they start. The database itself is not versioned: it is rebuilt from the raw study records (see [Database](#database-records-embeddings-and-migration)).
+## The ecosystem: `data-harness -> hypo-harness`
 
 ```text
-Idea ─► Dedup ─► Plan ─► Code ─► Experiment ─► Analyse ─► Report (LaTeX/PDF) ─► DB sync ─► Audit
+data-harness (dh)                              hypo-harness (hph)
+  market, macro, fundamentals, flows, text  -->  hypotheses, English semantic search, audited pipelines,
+  Parquet in ~/.cache/equitysi-dh                PDFs and a dashboard; database in ~/.cache/equitysi-hph
+  /dh:manager skills, `dh` CLI + daemon          /hph-manager skills, `hph` CLI + daemon
 ```
-
-**Division of labour.** The `hypoq/` package is frozen: it only discovers (`--search`, `--list`), saves (`finalize`, `upsert_hypothesis`) and loads hypotheses, and audits them. A research task never edits it. Everything a study needs lives in `researches/<id>/` (its own pipeline code, including any metric or test it needs) and in the **skills** under `.agents/skills/`, which tell an agent which data exist, which methods and metrics to use, and how to write a missing one correctly with Polars and NumPy.
-
----
+**data-harness owns all data.** hypo-harness never downloads, copies or stores market data: `hph datasets` and `hph dataset preview` ask `dh`, and pipelines read through the `data_harness` Python package. hypo-harness owns the *research*: 22 reference studies under `researches/`, the hypothesis database with vector search, the integrity audit, the paper build and the dashboard.
 
 ## Quick start
 
 ```bash
-cp .env.example .env               # optional: database, embeddings, ports, SEC contact (make and docker compose read it)
-make install                       # uv sync, verify the stack, import the example studies into the local database (+ embeddings), start the dashboard container
-python run.py --list               # what has been tested so far
-python run.py --search "tariff announcements and equity volatility"   # semantic dedup
-make verify                        # data-quality audit of every Parquet file
-make audit                         # research integrity audit
-make test                          # unit tests
-make api                           # JSON API + dashboard on http://127.0.0.1:8080
+make install          # uv sync, the `hph` command (uv tool), skills in every detected agent harness, database import of the 22 studies
+hph doctor            # database, vector engine, embedding model, daemon, data-harness
+hph search "gold safe haven during large US equity market declines"
+hph list --status ACCEPTED
+hph audit             # integrity audit of researches/*
+hph web               # dashboard on http://localhost:9877
 ```
+Data comes from data-harness: install it first (`dh doctor`, `dh install` in its checkout). Without it everything but `hph datasets` and re-running pipelines still works.
 
-### Launch agents
+## Commands
+
+| command | what it does |
+|---|---|
+| `hph doctor` / `hph status [--json]` | checks: database backend, vector engine, embedding model, daemon, data-harness |
+| `hph search "<english query>" [--limit N] [--domain D] [--status S] [--json]` | English-only semantic + keyword search of past hypotheses |
+| `hph list [--status S] [--domain D] [--json]` / `hph show ID [--json]` | hypotheses |
+| `hph audit` | code, results JSON, PDF and database must agree for every study |
+| `hph db-import` / `hph db-migrate [--force]` / `hph db-export` | load the raw records and embed them / re-embed after a model change / back-fill records |
+| `hph run --agents claude,hermes --topic "..." [--execute]` | one protocol prompt per agent (dry run) or launch the agent CLIs (`run.py` is a thin wrapper) |
+| `hph datasets [--domain D] [--json]` / `hph dataset preview TABLE [--market M] [--limit N]` | tables of data-harness, delegated to `dh` |
+| `hph reports [--json]` | compiled research PDFs |
+| `hph api ENDPOINT ['{"k":"v"}']` | the JSON API the dashboard uses (same shape as `dh api`) |
+| `hph web [--host H] [--port P]` | the Next.js dashboard and API (default `0.0.0.0:9877`) |
+| `hph daemon start\|stop\|status\|run` | warm local daemon (starts itself after the first read command) |
+| `hph install` / `hph uninstall` | skills `hph-manager`, `hph-search`, `hph-loop` in every agent harness (idempotent) |
+
+Details: [`docs/CLI_AND_DAEMON.md`](docs/CLI_AND_DAEMON.md) (lazy imports, the warm daemon, measured timings), [`docs/SEARCH.md`](docs/SEARCH.md) (English-only search and the agent query transform), [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) (SQLite or PostgreSQL), [`docs/DEPLOY_TRAEFIK.md`](docs/DEPLOY_TRAEFIK.md), [`docs/MIGRATION.md`](docs/MIGRATION.md) (from `hypoq`).
+
+## Fast CLI: lazy imports and a warm daemon
+
+`hph --help` and the daemon client use the standard library only. Read commands (`search`, `list`, `show`, `datasets`, `dataset`, `reports`, `api`, `status`, `doctor`) go to a **warm local daemon** on a Unix socket (`~/.cache/equitysi-hph/run/hph.sock`, `0600` in a `0700` directory) that keeps the ONNX embedding model, the database connection and the data-harness answers in RAM. It starts after the first read command, exits after `HPH_DAEMON_IDLE_SECS` (1800) idle, and `HPH_NO_DAEMON=1` turns it off. If anything fails the command runs cold: measured numbers are in `docs/CLI_AND_DAEMON.md`.
+
+## English-only search and the agent query transform
+
+`hph search` embeds with **fastembed** (ONNX Runtime on CPU, no PyTorch) and **BAAI/bge-small-en-v1.5** (384 dimensions, `HPH_EMBEDDING_MODEL` to change), fused with an FTS keyword match. It understands English only: before calling it, agents **translate and normalise** any Vietnamese, Japanese, Chinese, ... request into a clean English quantitative research query (skill `hph-search`).
+
+## Database: SQLite + sqlite-vec or PostgreSQL + pgvector
 
 ```bash
-# 1) Dry run: writes one protocol prompt per agent under runs/<session>/
-python run.py --agents=claude,hermes --topic="Euro area credit spread shocks and bank equity returns"
-
-# 2) Real run: launches the agent CLIs in parallel in this checkout, logs them, then audits what they produced
-python run.py --agents=claude,hermes --topic="..." --execute
+DATABASE_BACKEND=sqlite      # default: ~/.cache/equitysi-hph/hph.db (SQLITE_PATH, legacy HYPOQ_DB), vec0 KNN with an exact NumPy fallback and FTS5
+DATABASE_BACKEND=postgres    # POSTGRES_HOST/PORT/USER/PASSWORD/DB/SSLMODE -> postgresql://..., vector(384) and the cosine operator <=>
+DATABASE_DSN=...             # explicit DSN, wins over everything
 ```
+All variables are documented in [`.env.example`](.env.example). The database is rebuilt from the committed raw records (`researches/*/results/hypothesis_record.json`) by `hph db-import`.
 
-The prompt tells each agent the protocol, the integrity rules, the overlapping prior hypotheses (with status, metric and similarity) and every available dataset.
-Agent commands are defined in `hypoq/harness.py` (`DEFAULT_AGENT_COMMANDS`) and can be overridden per agent with `HYPOQ_AGENT_CMD_<NAME>` (placeholders `{prompt_file}` and `{root}`).
+## Dashboard and Traefik
 
-| Agent | Default command | Status |
-| :--- | :--- | :--- |
-| `claude` | `claude -p … --permission-mode acceptEdits --allowedTools "Bash Edit Write Read Glob Grep"` | verified end to end |
-| `hermes` | `hermes -z … --yolo` | verified end to end |
-| `codex` | `codex exec -s workspace-write -C <repo> …` | flags match `--help`; needs a valid login |
-| `omp` | `omp -p … --approval-mode=yolo` | flags match `--help`; needs a valid login |
-| `pi` | `pi -p …` | flags match `--help`; needs a valid login |
+`hph web` (or `make up`) serves the Next.js dashboard on port `9877`. Every route of the dashboard runs `hph api ...`; Node never opens the database or the data lake. It shows hypotheses, semantic search, the live data-harness tables, the PDF reports and a status bar (backend, vector engine, embedding model, link to data-harness at `NEXT_PUBLIC_DH_URL`, default `http://dh.equitysi.local`).
 
-> **Security**: agents run unsandboxed on the host with shell access. Use the harness only in a trusted checkout (or a container/VM).
+```bash
+make up-traefik     # docker compose -f docker-compose.yml -f compose.traefik.yaml up -d --build  ->  http://hph.equitysi.local
+HPH_TRAEFIK_HOST=hph.example.test make up-traefik       # another host name; HPH_TRAEFIK_NETWORK, HPH_TRAEFIK_ENTRYPOINT, HPH_PORT are configurable too
+```
 
 ---
 
 ## Studies produced with the harness
 
-Every number below is computed by the study's own `run_pipeline.py`; re-run them all with `make seed`.
+Every number below is computed by the study's own `run_pipeline.py`. They were computed on the legacy data layout of the first release ([`docs/MIGRATION.md`](docs/MIGRATION.md)); their committed results, records and PDFs are loaded by `hph db-import`.
 
 <!-- STUDIES:START -->
 | ID | Domain | Paradigm | Status | Test statistic (p-value) | Title |
@@ -112,116 +109,39 @@ Every number below is computed by the study's own `run_pipeline.py`; re-run them
 
 `ACCEPTED` = the pre-registered test supports $H_1$; `REJECTED` = it does not; `INCONCLUSIVE` = the evidence is mixed across the pre-specified tests. Study 001 is rejected because its Europe leg fails the Bonferroni threshold, and study 004 is inconclusive because the LSTM beats HAR for Bitcoin but not for the S&P 500.
 
-Most studies are null results, which is the expected outcome for well-known ideas on a free data lake with a short sample: FOMC-day volatility, the yield-curve slope (opposite sign in 2016-2026), the VIX z-score, credit leading equities, the turn-of-month effect, momentum and low-volatility sorts, VN foreign flows and futures basis, crypto weekdays and gradient-boosted next-day direction (AUC 0.507) are all not supported. The accepted studies differ in strength: 006 (earnings filings move prices) is strong and mechanical; 014 finds that long Treasuries, but not gold or Bitcoin, earned a positive return on the worst S&P 500 days; 019 (low VN-Index P/E predicts higher one-year returns) rests on about eight independent years; 021 (Fed balance-sheet growth) loses significance when 2020 is excluded (the paper reports this); 003 and 009 are accepted at $p$ between 0.02 and 0.04 in survivorship-biased universes. Read them as leads, not tradable edges. The table is regenerated from the database by `python .agents/skills/hypoq-loop/scripts/update_study_table.py`, so no number in it is typed by hand.
+Most studies are null results, which is the expected outcome for well-known ideas on free data with a short sample: FOMC-day volatility, the yield-curve slope (opposite sign in 2016-2026), the VIX z-score, credit leading equities, the turn-of-month effect, momentum and low-volatility sorts, VN foreign flows and futures basis, crypto weekdays and gradient-boosted next-day direction (AUC 0.507) are all not supported. The accepted studies differ in strength: 006 (earnings filings move prices) is strong and mechanical; 014 finds that long Treasuries, but not gold or Bitcoin, earned a positive return on the worst S&P 500 days; 019 (low VN-Index P/E predicts higher one-year returns) rests on about eight independent years; 021 (Fed balance-sheet growth) loses significance when 2020 is excluded (the paper reports this); 003 and 009 are accepted at $p$ between 0.02 and 0.04 in survivorship-biased universes. Read them as leads, not tradable edges. The table is regenerated from the database by `python skills/hph-loop/scripts/update_study_table.py`, so no number in it is typed by hand.
 
 ---
 
-## Data lake
+## Writing a new study
 
-70 Parquet files across Asia, the United States, Europe, crypto, Vietnam and raw community text. Full schemas, provenance, refresh mode and caveats are in **[`DATA.md`](DATA.md)**.
+```bash
+hph search "<english query>"                  # dedup first
+mkdir -p researches/res_NNN_<slug>/{code,figures,results}
+# copy a reference study (res_003 ML, res_004 DL, res_005 RL, res_006/res_007 event study, res_008/res_010/res_012 predictive regression, res_009/res_011 strategy tests),
+# copy the metrics you need from .agents/skills/hypothesis-testing-stats/scripts/quant_metrics.py, load data through data-harness,
+# change the data, the test and the decision rule. Do not edit src/hypo_harness/, scripts/ or web/. Then:
+python researches/res_NNN_<slug>/code/run_pipeline.py
+hph audit
+```
+`finalize(...)` (from `hypo_harness.pipeline`) writes `results/empirical_results.json`, `main.tex`, `references.bib`, compiles `main.pdf` with Tectonic, writes the raw record `results/hypothesis_record.json` and registers the hypothesis and experiment idempotently. The deep-learning and reinforcement-learning studies need `uv sync --extra research` (PyTorch, Gymnasium, Stable-Baselines3).
 
-| Folder | Content | Source |
-| :--- | :--- | :--- |
-| `data/market/` | Indices, mega-cap equities and ETFs for US, EU, JP, KR, HK, CN, Asia aggregates; sector, factor and Vietnamese market data | Yahoo Finance, VNDirect |
-| `data/macro/` | Yield curve, Fed balance sheet, FOMC decisions, credit spreads, volatility indices, commodities, FX, Vietnamese macro | FRED, Yahoo Finance, FOMC statements, WiData snapshot |
-| `data/crypto/` | Top crypto assets and BTC/ETH aggregate indicators | Yahoo Finance |
-| `data/community/` | Truth Social posts, Fed statements and speeches, SEC 8-K filings, Hacker News, Stack Exchange, Mastodon (raw text, no sentiment) | public APIs |
-| `data/financials/` | Global fundamentals snapshot, Vietnamese statements and ratios | Yahoo Finance, VNDirect |
-| `data/market_structure/` | Vietnamese free float, baskets, ownership and corporate networks | exchange notices (snapshot), VNDirect |
-| `data/cross_asset/` | Cross-asset daily panel | Yahoo Finance |
-
-Refresh everything live with `make download` (about ten minutes), then `python scripts/update_data_docs.py` to resync the numbers in `DATA.md`.
-Two environment variables matter: `HYPOQ_CONTACT` (your own email, required politely by SEC EDGAR's fair-access policy) and `HYPOQ_VN_STRUCTURE_DIR` (location of the Vietnamese index-structure CSV snapshot).
-
-**Deliberately excluded**: Reddit and X (an account is required), paid fundamentals and consensus estimates, ETF NAV/AUM, and any synthetic series.
-
-**Point-in-time warnings** that agents must respect: Yahoo equity universes are today's large caps (survivorship bias); company fundamentals snapshots are as of the download date; Vietnamese statements carry no publication date and mix actuals with analyst estimates; many macro series are dated at the end of their reference period and published later. See `DATA.md` §1.2.
-
----
-
-## Architecture
+## Layout
 
 ```text
-┌────────────────────────────────────────────────────────────────────────┐
-│ HOST (native research engine)                                          │
-│ • scripts/download_all.py  -> data/*.parquet (free public sources)     │
-│ • run.py / hypoq/harness.py -> prompts, agent launch, audit            │
-│ • researches/*/code/run_pipeline.py -> results, figures, main.pdf      │
-│ • hypoq/db.py -> SQLite (hypoq.db, git-ignored) or PostgreSQL          │
-│   rebuilt from researches/*/results/hypothesis_record.json (db-import) │
-│ • api.py -> JSON API + dashboard (read-only, localhost by default)     │
-└───────────────────────────────────┬────────────────────────────────────┘
-                                    │ volume mounts (./data, ./hypoq.db, ./researches)
-┌───────────────────────────────────▼────────────────────────────────────┐
-│ DOCKER (Next.js dashboard, port 3030): hypothesis cards, PDFs, datasets│
-└────────────────────────────────────────────────────────────────────────┘
-```
-
-| Path | Purpose |
-| :--- | :--- |
-| `hypoq/` | **Frozen** discover / save / load layer: `db.py` (dual backend, embeddings, `upsert_hypothesis`), `harness.py` (sessions, prompts, `audit_research`), `pipeline.py` (`finalize`), `report.py` (LaTeX), `embeddings.py` |
-| `scripts/` | Ingestion (`ingest_*.py`, `yf_common.py`, `vnd_common.py`), `verify_datasets.py`, `update_data_docs.py`, `seed_database.py` |
-| `researches/` | One self-contained folder per study: `code/` (all study logic), `results/`, `figures/`, `main.tex`, `main.pdf`, `references.bib` |
-| `.agents/skills/` | 18 AgentSkills (data exploration, event studies, ML/DL/RL, PIT construction, LaTeX, dedup, the hypoq loop). `hypothesis-testing-stats/scripts/quant_metrics.py` is a tested reference library of metrics and tests to copy from |
-| `.env.example` | Every supported environment variable with its default |
-| `templates/` | LaTeX template |
-| `web/`, `Dockerfile`, `docker-compose.yml` | Next.js dashboard and PostgreSQL option |
-| `tests/` | pytest suite (database, audit, harness, API security, data quality) |
-
-### Database: records, embeddings and migration
-
-`hypoq.db` (SQLite) is a local, **git-ignored** file. What is versioned is the *raw record* of each study, `researches/<id>/results/hypothesis_record.json`: hypothesis metadata plus the computed results, with no vectors, ids or timestamps. `hypoq.pipeline.finalize` writes it every time a pipeline runs.
-
-```bash
-make db-import     # load every record into the database (insert or update by title) and create the embeddings; part of `make install`
-make db-migrate    # re-embed after changing EMBEDDING_PROVIDER / EMBEDDING_MODEL / GEMINI_API_KEY (FORCE=1 recomputes everything)
-make db-export     # back-fill records from an existing database
-```
-
-Vectors are created at import time with the active method and stored with its id (for example `huggingface:sentence-transformers/all-MiniLM-L6-v2` or `gemini:text-embedding-004`). If you change the method, `make db-migrate` recomputes every vector whose id differs, from the hypothesis text already stored, so no study has to be re-run; `python run.py --search` also migrates on demand. An embedding method that cannot load raises an error: hypoq never substitutes a vector from another model. For PostgreSQL set `DATABASE_URL` (or run `make install-pg`); the same import runs against it.
-
-### Dashboard / API
-
-```bash
-make api                 # python run.py --web  -> http://127.0.0.1:8080  (set HYPOQ_HOST to expose it)
-make install-sqlite      # Next.js dashboard in Docker on http://localhost:3030
-make install-pg          # same, with PostgreSQL + pgvector
-```
-
-Endpoints (`api.py`): `/api/hypotheses?q=&status=`, `/api/datasets`, `/api/dataset_preview?path=`, `/api/reports`, `/pdf?path=`. File endpoints are restricted to `data/*.parquet` and `researches/**/*.pdf`.
-
----
-
-## Writing a new study by hand
-
-```bash
-mkdir -p researches/res_NNN_<slug>/{code,figures,results}
-# copy a reference study as a starting point (res_003 ML, res_004 DL, res_005 RL, res_006/res_007 event study,
-# res_008/res_010/res_012 predictive regression, res_009/res_011 strategy and portfolio tests),
-# copy the metrics you need from .agents/skills/hypothesis-testing-stats/scripts/quant_metrics.py (or write your own),
-# change the data, the test and the decision rule. Do not edit hypoq/, scripts/ or api.py. Then:
-python researches/res_NNN_<slug>/code/run_pipeline.py
-python run.py --audit
-```
-
-`finalize(...)` writes `results/empirical_results.json`, `main.tex`, `references.bib`, compiles `main.pdf` with Tectonic and registers the hypothesis and experiment idempotently.
-
----
-
-## Command reference
-
-```bash
-make install   make download   make verify   make audit   make seed   make test   make api
-make db-import   make db-migrate [FORCE=1]   make db-export
-make install-pg   make install-sqlite   make start   make stop   make parse-doc FILE=<path>   make clean
-python run.py --agents=<a,b> --topic="…" [--execute]   python run.py --audit   python run.py --search "…"   python run.py --list [--status=ACCEPTED]
+src/hypo_harness/   cli, daemon, config, db, embeddings, datasets (dh bridge), api, webstack, harness, pipeline, report, install
+hypoq/              compatibility shim: `import hypoq.db` still works (same module objects)
+researches/         the 22 studies: code, results, figures, main.pdf, hypothesis_record.json
+skills/ .agents/skills/   agent skills (hph-manager, hph-search, hph-loop and the research skills)
+web/                Next.js 16 dashboard (calls `hph api`)
+templates/          LaTeX paper template
 ```
 
 ## Limitations
 
 - The studies are small reference implementations, not investment advice: universes are survivorship-biased, test windows are short, transaction costs are crude.
-- Agent CLIs other than `claude` and `hermes` were not verified end to end on the author's machine (expired logins).
-- Vietnamese macro and index-structure tables are dated snapshots (see `DATA.md` §1.2), not live downloads.
+- The 22 pipelines read the legacy `data/` layout; they are a frozen historical record, not re-runnable against data-harness without porting their loaders.
+- Agent CLIs other than `claude` and `hermes` were not verified end to end (expired logins).
 - The harness cannot stop an agent from writing a dishonest *pipeline*; the audit checks structure and consistency, so review the code of studies you rely on.
 
 ## License

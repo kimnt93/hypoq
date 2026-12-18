@@ -13,12 +13,17 @@ node_modules/
 web/node_modules/
 web/.next/
 runs/
+dist/
+*.egg-info/
 
-# Local database: rebuilt from researches/*/results/hypothesis_record.json by `make db-import`
-hypoq.db
+# Local state: the database is rebuilt from researches/*/results/hypothesis_record.json by `hph db-import`
 *.db
 *.db-journal
 *.db-wal
 *.db-shm
 *.sqlite
 *.sqlite3
+
+# No raw data in this repository: it comes from data-harness
+data/
+*.parquet

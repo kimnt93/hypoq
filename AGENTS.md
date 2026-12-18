@@ -1,76 +1,76 @@
-# AGENTS.md — Autonomous Agent Operating Protocol for hypoq (Hypothesis × Quant)
+# AGENTS.md — Autonomous Agent Operating Protocol for hypo-harness (`hph`)
 
-Welcome to **hypoq** (**Hypothesis $\times$ Quant**), a harness for autonomous AI quantitative research on a free, real data lake.
+Welcome to **hypo-harness** (CLI: **`hph`**, formerly *hypoq*), a harness for autonomous AI quantitative research on top of **data-harness** (`dh`).
+The ecosystem is `data-harness -> hypo-harness`: data-harness owns every dataset, hypo-harness owns the research.
 
 ---
 
 ## 1. Core Mandate for AI Agents
 
-Whenever an AI agent (Claude, Codex, Hermes, Pi, OMP) is awakened in this repository, it must strictly orient itself by reading the following foundational files:
+Whenever an AI agent (Claude, Codex, Hermes, Pi, OMP) is awakened in this repository, it must orient itself by reading:
 
-1. **[`RESEARCH.md`](RESEARCH.md)**: Defines the research taxonomy across active quantitative domains, required modeling paradigms (Machine Learning with `scikit-learn`, Deep Learning with `pytorch`, Reinforcement Learning with `stable-baselines3`, and Econometrics with `statsmodels`), and strict causality invariants.
-2. **[`DATA.md`](DATA.md)**: Details the quantitative data lake (70 Parquet files under `data/`, 3.1M rows, strictly < 100MB per file for GitHub safety), schema dictionaries, and the standardized jurisdiction prefix standard (`cn_`, `hk_`, `jp_`, `kr_`, `asia_`, `us_`, `eu_`, `global_`, `crypto_`, `vn_`).
-3. **[`.agents/skills/`](.agents/skills/)**: Contains 18 self-contained skills adhering to the [AgentSkills.io](https://agentskills.io) standard:
-   * `chunked-data-exploration`: Exploring, scanning, filtering, and streaming partitioned / chunked Parquet files with zero RAM bloat.
-   * `world-data-taxonomy-modeling`: Multi-domain modeling across FRED macro, 11 GICS sectors, factors, credit spreads, and global valuation ratios.
-   * `vip-sentiment-event-studies`: Quantifying market reactions, CAR, price jumps, and volatility surges around Trump (Truth Social) and other executive announcements.
-   * `global-macro-cross-asset`: Cross-border macroeconomic transmission, sovereign yield curves, FX pass-through, and commodity shock propagation.
-   * `crypto-quantitative-modeling`: Cryptocurrency microstructure, high-volatility regime modeling, crypto-macro spillover, and tail risk (VaR/CVaR).
-   * `global-equity-factor-modeling`: Multi-region equity factor modeling (Fama-French, momentum, quality, low-vol) across US, EU, and Asia.
-   * `ml-dl-rl-modeling`: Scikit-Learn, PyTorch, and Stable-Baselines3 implementations.
-   * `hypothesis-testing-stats`: Metrics and inference catalogue (performance, risk, forecast accuracy, IC, HAC, bootstrap/placebo, Diebold-Mariano, Deflated Sharpe, multiple testing, event studies, walk-forward splits) with a tested reference library to copy from, and rules for writing a missing metric correctly in Polars/NumPy.
-   * `polars-fast-data`: High-performance zero-copy and Point-in-Time backward alignment.
-   * `data-discovery`: Data lake auditing, schema inspection, and continuous ingestion.
-   * `data-explore-pit-builder`: Point-in-Time event dataset construction (Fed FOMC, central bank rates).
-   * `data-exploration-js`: JavaScript / Arquero / `node:sqlite` data manipulation.
-   * `charts-visualization`: High-DPI publication chart rendering with Seaborn.
-   * `latex-report-generation`: Compiling `templates/main.tex` to `main.pdf` via Tectonic.
-   * `arxiv-paper-search`: Literature exploration and BibTeX extraction.
-   * `paper-pdf-to-md`: PDF-to-Markdown document parsing using `anymd`.
-   * `hypoq-loop`: Execution protocol for the 8-stage research cycle.
-   * `dedup-hypothesis-search`: Dense semantic vector deduplication in `hypoq.db`.
+1. **[`RESEARCH.md`](RESEARCH.md)**: the research taxonomy, the modeling paradigms (Scikit-Learn, PyTorch, Stable-Baselines3, Statsmodels) and the causality invariants.
+2. **[`DATA.md`](DATA.md)**: how data reaches a study (always through data-harness: `dh`, the `data_harness` package, skill `/dh:manager`) and the point-in-time rules.
+3. **[`skills/`](skills/)** and **[`.agents/skills/`](.agents/skills/)**: agent skills following the [AgentSkills.io](https://agentskills.io) standard. Start with `hph-manager`.
+   * `hph-manager`: entry point of every hph task; routes to the other skills.
+   * `hph-search`: English-only semantic dedup search. **Before `hph search`, translate and normalise any non-English request into a clean English quantitative research query.**
+   * `hph-loop`: execution protocol for the 8-stage research cycle.
+   * `chunked-data-exploration`: large hive-partitioned tables of data-harness with Polars LazyFrames and DuckDB, zero RAM bloat.
+   * `data-discovery`: finding tables, columns, coverage and freshness with `hph datasets`, `dh find`, `dh describe`.
+   * `data-explore-pit-builder`: point-in-time event features (central bank decisions, filings, announcements).
+   * `world-data-taxonomy-modeling`: FRED macro, 11 GICS sectors, factors, credit spreads, global valuation ratios.
+   * `vip-sentiment-event-studies`: market reactions, CAR, price jumps and volatility around Trump (Truth Social) and other executive announcements.
+   * `global-macro-cross-asset`: cross-border transmission, sovereign yield curves, FX pass-through, commodity shocks.
+   * `crypto-quantitative-modeling`: crypto microstructure, regimes, crypto-macro spillover, tail risk (VaR/CVaR).
+   * `global-equity-factor-modeling`: multi-region factor modeling (Fama-French, momentum, quality, low-vol).
+   * `ml-dl-rl-modeling`: Scikit-Learn, PyTorch and Stable-Baselines3 implementations (`uv sync --extra research` for torch).
+   * `hypothesis-testing-stats`: metrics and inference catalogue (performance, risk, IC, HAC, bootstrap/placebo, Diebold-Mariano, Deflated Sharpe, multiple testing, event studies, walk-forward splits) with a tested reference library.
+   * `polars-fast-data`: zero-copy Polars and point-in-time backward alignment.
+   * `data-exploration-js`: TypeScript / Arquero patterns that call `hph api`.
+   * `charts-visualization`: high-DPI publication charts with Seaborn.
+   * `latex-report-generation`: compiling `templates/main.tex` to `main.pdf` with Tectonic.
+   * `arxiv-paper-search`: literature search and BibTeX extraction.
+   * `paper-pdf-to-md`: PDF to Markdown with `anymd`.
+
 ---
 
 ## 2. Autonomous Research Execution Protocol
 
-All empirical research investigations must execute the **hypoq Cycle**:
+All empirical investigations execute the **hph cycle**:
 $$\text{Idea} \longrightarrow \text{Plan} \longrightarrow \text{Code} \longrightarrow \text{Experiment} \longrightarrow \text{Analyse} \longrightarrow \text{Results} \longrightarrow \text{Conclusion} \longrightarrow \text{DB Sync}$$
 
-### Non-Negotiables:
-1. **Computed, never typed (enforced by `python run.py --audit`)**: every number in a table, figure, manuscript, `results/empirical_results.json` or database row must be produced by `researches/<folder>/code/run_pipeline.py`. Never hand-type results, simulate or interpolate data, zero-fill missing values, or choose the decision by hand. The decision (`ACCEPTED` = $H_1$ supported, `REJECTED` = not supported, `INCONCLUSIVE`) is derived from the pre-specified test. Null results are valid results.
-2. **Real, free data only**: use datasets in `data/` or add a new source through a script in `scripts/` that downloads it from a free public endpoint (no synthetic rows, no paid feeds). Read `DATA.md` §1.2 for provenance and point-in-time caveats before using a dataset.
-3. **English-Only by Default**: all hypothesis statements, titles, null/alt formulations and findings are written in academic English.
-4. **Hypothesis-First**: formulate explicit Null ($H_0$) and Alternative ($H_1$) hypotheses, the test and the multiple-testing correction *before* looking at results.
-5. **Deduplication Check**: run `python run.py --search="..."` before writing code; do not repeat a `REJECTED` idea without a new angle.
-6. **Python-Only Pipelines**: Polars, Scikit-Learn, PyTorch, Stable-Baselines3 and Statsmodels in `code/run_pipeline.py`.
-7. **Strict Point-in-Time Integrity**: zero look-ahead. Features at day $t$ use information published by $t$; low-frequency macro and accounting data are matched with `join_asof(..., strategy="backward")` after lagging by their publication delay; train/test splits are chronological with an embargo.
-8. **One finishing call**: end every pipeline with `hypoq.pipeline.finalize(...)`: it writes the results JSON, the raw record `results/hypothesis_record.json` (the versioned form of the hypothesis; the database file itself is git-ignored and rebuilt by `make db-import`) and the paper (`templates/main.tex` style, `hypoq.report.write_paper`), compiles `main.pdf` with Tectonic and registers the hypothesis and experiment idempotently (`hypoq.db.upsert_hypothesis`) in SQLite (`hypoq.db`) or PostgreSQL (`DATABASE_URL`).
-9. **The `hypoq/` package, `scripts/` and `api.py` are frozen during research.** `hypoq` only discovers, saves and loads hypotheses. All study logic (data prep, models, metrics, tests, figures) goes in `researches/<id>/code/run_pipeline.py`; if a metric or test is missing, copy it from `.agents/skills/hypothesis-testing-stats/scripts/quant_metrics.py` or write it in your pipeline following that skill. New *data* sources are the one exception: add a script under `scripts/` and document it in `DATA.md`.
-10. **Definition of done**: `python run.py --audit` passes for your folder and `python run.py --list` shows your hypothesis with the computed status. Run `make test` if you touched shared code.
+### Non-Negotiables
+1. **Computed, never typed (enforced by `hph audit`)**: every number in a table, figure, manuscript, `results/empirical_results.json` or database row is produced by `researches/<folder>/code/run_pipeline.py`. Never hand-type results, simulate or interpolate data, zero-fill missing values, or choose the decision by hand. The decision (`ACCEPTED` = $H_1$ supported, `REJECTED` = not supported, `INCONCLUSIVE`) is derived from the pre-specified test. Null results are valid results.
+2. **Real data only, from data-harness**: market, macro, fundamental, flow and text data come from `dh` / `data_harness`. Never add raw data, market-download scripts or synthetic rows to this repository; a missing source is a request to data-harness (`/dh:ingest`).
+3. **English only**: hypothesis statements, titles, null/alt formulations, findings and search queries are academic English. Translate first, then `hph search "<english query>"`.
+4. **Hypothesis first**: formulate explicit $H_0$ and $H_1$, the test and the multiple-testing correction *before* looking at results.
+5. **Deduplication check**: run `hph search "<english query>"` before writing code; do not repeat a `REJECTED` idea without a new angle.
+6. **Python-only pipelines**: Polars, Scikit-Learn, PyTorch, Stable-Baselines3 and Statsmodels in `code/run_pipeline.py`.
+7. **Strict point-in-time integrity**: zero look-ahead. Features at day $t$ use information published by $t$ (`available_at`); slow data is matched with `join_asof(..., strategy="backward")`; train/test splits are chronological with an embargo.
+8. **One finishing call**: end every pipeline with `hypo_harness.pipeline.finalize(...)`: it writes the results JSON, the raw record `results/hypothesis_record.json` (the versioned form of the hypothesis; the database itself is rebuilt by `hph db-import`) and the paper, compiles `main.pdf` with Tectonic and registers the hypothesis and experiment idempotently (`upsert_hypothesis`) in SQLite+sqlite-vec or PostgreSQL+pgvector.
+9. **`src/hypo_harness/`, `scripts/`, `web/` and `api.py` are frozen during research.** The package only discovers, saves and loads hypotheses. All study logic (data prep, models, metrics, tests, figures) goes in `researches/<id>/code/run_pipeline.py`; if a metric is missing, copy it from `.agents/skills/hypothesis-testing-stats/scripts/quant_metrics.py`.
+10. **Definition of done**: `hph audit` passes for your folder and `hph list` shows your hypothesis with the computed status. Run `make test` if you touched shared code.
 
 ---
 
-## 3. Operational CLI & System Commands
+## 3. Commands
 
 ```bash
-make install     # uv sync + verification of the research stack, starts the default SQLite/Docker stack
-make download    # refresh every free data source (about 10 minutes); then: python scripts/update_data_docs.py
-make verify      # data-quality audit: duplicates, all-null columns, OHLC sanity, staleness, short series
-make audit       # research integrity audit (code, JSON, PDF and database must agree)
-make seed        # re-run every researches/*/code/run_pipeline.py and refresh the database
-make db-import   # load researches/*/results/hypothesis_record.json into the git-ignored database and embed them (part of make install)
-make db-migrate  # re-embed after changing EMBEDDING_PROVIDER / EMBEDDING_MODEL (FORCE=1 redoes all)
-make test        # pytest suite
-make api         # JSON API + dashboard on http://127.0.0.1:8080
-make install-pg / install-sqlite / start / stop   # Docker Compose stack (Next.js dashboard, optional PostgreSQL)
+make install     # uv sync, `hph` command, skills in every detected harness, database import of the 22 studies
+make up          # dashboard in Docker on http://localhost:9877 (SQLite);  make down
+make up-traefik  # behind Traefik: http://hph.equitysi.local (HPH_TRAEFIK_HOST / _NETWORK / _ENTRYPOINT, HPH_PORT);  make down-traefik
+make test        # pytest suite        make audit    # hph audit        make db-import | db-migrate | db-export
 
-python run.py --agents=claude,hermes --topic="..."              # write one protocol prompt per agent (dry run)
-python run.py --agents=claude,hermes --topic="..." --execute    # launch the agent CLIs, then audit new research folders
-python run.py --search="interest rate shock transmission to ETFs"   # dense semantic search of past hypotheses
-python run.py --list [--status=ACCEPTED]
-python run.py --audit
+hph doctor | status [--json]
+hph search "<english query>" [--limit N] [--domain D] [--status S] [--json]
+hph list [--status S] [--domain D] [--json]     hph show ID [--json]
+hph audit      hph db-import      hph db-migrate [--force]      hph db-export
+hph run --agents claude,hermes --topic "..." [--execute]
+hph datasets [--domain D] [--json]      hph dataset preview TABLE [--market M] [--limit N] [--json]      hph reports [--json]
+hph api ENDPOINT ['{"k":"v"}']      hph web [--host H] [--port P]      hph daemon start|stop|status|run      hph install | uninstall
 ```
+`python run.py ...` still works (thin wrapper that calls `hph`). `HPH_NO_DAEMON=1` disables the warm daemon.
 
-Reference implementations to copy: `researches/res_003_us_megacap_ml_return_ranking` (ML), `res_004_volatility_nowcasting_lstm_vs_har` (DL), `res_005_ppo_multi_asset_allocation` (RL), `res_001`, `res_002`, `res_006`, `res_007` (econometrics and event studies), `res_008`, `res_010`, `res_012`, `res_013`, `res_015`, `res_019`, `res_021` (predictive regressions with HAC and circular-shift placebo), `res_009`, `res_011`, `res_018` (strategy and portfolio-sort tests with stationary bootstrap), `res_014`, `res_016`, `res_017`, `res_020` (safe-haven, calendar and return-decomposition tests), `res_022` (walk-forward ML classification with a permutation test).
+Reference implementations to copy: `researches/res_003_us_megacap_ml_return_ranking` (ML), `res_004_volatility_nowcasting_lstm_vs_har` (DL), `res_005_ppo_multi_asset_allocation` (RL), `res_001`, `res_002`, `res_006`, `res_007` (econometrics and event studies), `res_008`, `res_010`, `res_012`, `res_013`, `res_015`, `res_019`, `res_021` (predictive regressions with HAC and circular-shift placebo), `res_009`, `res_011`, `res_018` (strategy and portfolio-sort tests with stationary bootstrap), `res_014`, `res_016`, `res_017`, `res_020` (safe-haven, calendar and return-decomposition tests), `res_022` (walk-forward ML classification with a permutation test). They were computed on the legacy data layout (see `docs/MIGRATION.md`): copy their structure, load data through data-harness.
 
-Configuration: copy `.env.example` to `.env` (database, embeddings, ports, SEC contact); `make` and `docker compose` read it automatically.
+Configuration: copy `.env.example` to `.env` (database backend and DSN, embedding model, ports, Traefik); `make` and `docker compose` read it automatically.

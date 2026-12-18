@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'hypoq Lab',
-  description: 'Autonomous Quantitative Research Network',
+  title: 'hypo-harness',
+  description: 'Autonomous quantitative research on top of data-harness',
 };
 
 export default function RootLayout({
